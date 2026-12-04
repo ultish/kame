@@ -2,7 +2,7 @@
 
 ## Sub-features
 
-- `npm test` runs vitest and passes.
+- `npm test` runs vitest and passes, including the loan engine tests in `src/engine/engine.test.ts` (known 500000 at 6% over 30 years loan, offset vs no offset, offset zero and offset >= balance, weekly/fortnightly/monthly payoff to exactly zero, offset contributions).
 - `npm run build` produces `dist/`.
 - `npm start` serves the placeholder page at `/`.
 - `GET /api/health` returns 200 with JSON.
