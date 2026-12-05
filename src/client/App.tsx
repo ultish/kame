@@ -137,7 +137,10 @@ export function App() {
 
   return (
     <main>
-      <h1>kame</h1>
+      <header className="brand">
+        <img data-brand="turtle" src="/favicon.svg" alt="" width="44" height="44" />
+        <h1>kame</h1>
+      </header>
       <p className="lede">How much an offset account saves on a mortgage.</p>
       <form onSubmit={(e) => e.preventDefault()} aria-label="Loan and offset inputs">
         <Field label="Loan amount ($)" name="principal" value={inputs.principal} step={1000} onChange={(v) => set('principal', v)} />
