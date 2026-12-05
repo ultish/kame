@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Chart } from './Chart';
+import { Compare } from './Compare';
+import { compareScenarios, type SavedScenario } from './compareModel';
 import { SensitivityChart } from './SensitivityChart';
 import { SplitChart } from './SplitChart';
 import { paymentSplit, sensitivityGrid } from './charts';
@@ -22,14 +24,9 @@ function initialInputs(): FormInputs {
   return next;
 }
 
-interface Scenario {
-  id: number;
-  name: string;
-  inputs: FormInputs;
-}
+type Scenario = SavedScenario;
 
-function Scenarios({ inputs, onLoad }: { inputs: FormInputs; onLoad: (i: FormInputs) => void }) {
-  const [saved, setSaved] = useState<Scenario[]>([]);
+function Scenarios({ inputs, onLoad, saved, setSaved }: { inputs: FormInputs; onLoad: (i: FormInputs) => void; saved: Scenario[]; setSaved: (l: Scenario[]) => void }) {
   const [name, setName] = useState('');
   const [selected, setSelected] = useState('');
   const [status, setStatus] = useState('');
@@ -109,8 +106,34 @@ function Field({ label, name, value, step, onChange }: { label: string; name: (t
   );
 }
 
+function ComparePanel({ saved }: { saved: Scenario[] }) {
+  const [picked, setPicked] = useState<number[]>([]);
+  const rows = useMemo(() => compareScenarios(saved.filter((s) => picked.includes(s.id))), [saved, picked]);
+  if (saved.length === 0) return null;
+  return (
+    <section className="compare-panel" aria-label="Compare scenarios">
+      <fieldset>
+        <legend>Compare saved scenarios</legend>
+        {saved.map((s) => (
+          <label key={s.id} className="pick">
+            <input
+              type="checkbox"
+              data-compare-pick={s.name}
+              checked={picked.includes(s.id)}
+              onChange={(e) => setPicked((p) => (e.target.checked ? [...p, s.id] : p.filter((id) => id !== s.id)))}
+            />
+            <span>{s.name}</span>
+          </label>
+        ))}
+      </fieldset>
+      <Compare rows={rows} />
+    </section>
+  );
+}
+
 export function App() {
   const [inputs, setInputs] = useState(initialInputs);
+  const [saved, setSaved] = useState<Scenario[]>([]);
   const set = <K extends keyof FormInputs>(k: K, v: FormInputs[K]) => setInputs((s) => ({ ...s, [k]: v }));
 
   const valid =
@@ -157,7 +180,8 @@ export function App() {
         <Field label="Offset balance ($)" name="offsetStart" value={inputs.offsetStart} step={1000} onChange={(v) => set('offsetStart', v)} />
         <Field label="Added to offset each repayment ($)" name="offsetContribution" value={inputs.offsetContribution} step={50} onChange={(v) => set('offsetContribution', v)} />
       </form>
-      <Scenarios inputs={inputs} onLoad={setInputs} />
+      <Scenarios inputs={inputs} onLoad={setInputs} saved={saved} setSaved={setSaved} />
+      <ComparePanel saved={saved} />
       {view ? (
         <>
           <dl className="cards" aria-label="Headline results">

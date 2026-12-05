@@ -85,6 +85,8 @@ for m in GET DELETE; do [ "$(curl -s -o /dev/null -w '%{http_code}' -X $m "$api/
 [ "$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'content-type: application/json' -d "$body" "$api/99999")" = 404 ] || { echo "PUT unknown id not 404"; exit 1; }
 echo "scenarios api ok"
 node "$(dirname "$0")/ui-scenarios.mjs" "$CHROME" "http://localhost:$port" "$tmp/model.mjs" "$tmp/chrome-ui"
+npx esbuild src/client/compareModel.ts --bundle --platform=node --format=esm --outfile="$tmp/compare.mjs" --log-level=error
+node "$(dirname "$0")/ui-compare.mjs" "$CHROME" "http://localhost:$port" "$tmp/model.mjs" "$tmp/chrome-cmp" "$tmp/compare.mjs"
 for f in Containerfile deploy/kame.container deploy/Caddyfile.snippet scripts/deploy-hana.sh docs/hana-server.md; do test -f "$f" || { echo "missing deploy artefact $f"; exit 1; }; done
 grep -q 'Volume=.*:/data' deploy/kame.container && grep -q 'KAME_DB=/data/' deploy/kame.container || { echo "quadlet must mount a volume for the sqlite path"; exit 1; }
 grep -q 'reverse_proxy 127.0.0.1:8790' deploy/Caddyfile.snippet || { echo "Caddy block missing"; exit 1; }
