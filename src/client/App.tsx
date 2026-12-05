@@ -1,8 +1,89 @@
+import { useMemo, useState } from 'react';
+import { Chart } from './Chart';
+import { buildView, DEFAULT_INPUTS, type FormInputs } from './model';
+import type { Frequency } from '../engine';
+
+const FREQUENCIES: Frequency[] = ['weekly', 'fortnightly', 'monthly'];
+const NUMERIC = ['principal', 'ratePct', 'termYears', 'offsetStart', 'offsetContribution'] as const;
+
+function initialInputs(): FormInputs {
+  const next = { ...DEFAULT_INPUTS };
+  if (typeof window === 'undefined') return next;
+  const q = new URLSearchParams(window.location.search);
+  for (const k of NUMERIC) {
+    const v = q.get(k);
+    if (v !== null && v.trim() !== '' && Number.isFinite(Number(v))) next[k] = Number(v);
+  }
+  const f = q.get('frequency');
+  if (FREQUENCIES.includes(f as Frequency)) next.frequency = f as Frequency;
+  return next;
+}
+
+function Field({ label, name, value, step, onChange }: { label: string; name: (typeof NUMERIC)[number]; value: number; step: number; onChange: (v: number) => void }) {
+  return (
+    <label>
+      <span>{label}</span>
+      <input type="number" name={name} inputMode="decimal" min={0} step={step} value={value} onChange={(e) => onChange(e.target.valueAsNumber)} />
+    </label>
+  );
+}
+
 export function App() {
+  const [inputs, setInputs] = useState(initialInputs);
+  const set = <K extends keyof FormInputs>(k: K, v: FormInputs[K]) => setInputs((s) => ({ ...s, [k]: v }));
+
+  const valid =
+    inputs.principal > 0 && inputs.termYears >= 1 / 12 && inputs.ratePct >= 0 && inputs.offsetStart >= 0 && inputs.offsetContribution >= 0;
+  const view = useMemo(() => {
+    if (!valid) return null;
+    try {
+      return buildView(inputs);
+    } catch {
+      return null;
+    }
+  }, [inputs, valid]);
+
   return (
     <main>
       <h1>kame</h1>
-      <p>Mortgage and offset account simulator.</p>
+      <p className="lede">How much an offset account saves on a mortgage.</p>
+      <form onSubmit={(e) => e.preventDefault()} aria-label="Loan and offset inputs">
+        <Field label="Loan amount ($)" name="principal" value={inputs.principal} step={1000} onChange={(v) => set('principal', v)} />
+        <Field label="Interest rate (% a year)" name="ratePct" value={inputs.ratePct} step={0.05} onChange={(v) => set('ratePct', v)} />
+        <Field label="Term (years)" name="termYears" value={inputs.termYears} step={1} onChange={(v) => set('termYears', v)} />
+        <label>
+          <span>Repayment frequency</span>
+          <select name="frequency" value={inputs.frequency} onChange={(e) => set('frequency', e.target.value as Frequency)}>
+            {FREQUENCIES.map((f) => (
+              <option key={f} value={f}>{f}</option>
+            ))}
+          </select>
+        </label>
+        <Field label="Offset balance ($)" name="offsetStart" value={inputs.offsetStart} step={1000} onChange={(v) => set('offsetStart', v)} />
+        <Field label="Added to offset each repayment ($)" name="offsetContribution" value={inputs.offsetContribution} step={50} onChange={(v) => set('offsetContribution', v)} />
+      </form>
+      {view ? (
+        <>
+          <dl className="cards" aria-label="Headline results">
+            <div className="card">
+              <dt>Payoff date</dt>
+              <dd data-card="payoff-date">{view.cards.payoffDate}</dd>
+              <small>{view.cards.payoffDateWithoutOffset} without offset</small>
+            </div>
+            <div className="card">
+              <dt>Years saved</dt>
+              <dd data-card="years-saved">{view.cards.yearsSaved}</dd>
+            </div>
+            <div className="card">
+              <dt>Interest saved</dt>
+              <dd data-card="interest-saved">{view.cards.interestSaved}</dd>
+            </div>
+          </dl>
+          <Chart points={view.points} />
+        </>
+      ) : (
+        <p role="alert" className="invalid">Enter a positive loan amount and term, and non-negative rate and offset amounts.</p>
+      )}
     </main>
   );
 }
