@@ -47,3 +47,7 @@ Response bodies of `/` and `/api/health`, saved as `health.json` and `index.html
 ## Cleanup
 
 `drive.sh` traps EXIT, stops its server and deletes its temp dir. Evidence stays in `$YAGURA_EVIDENCE`.
+
+## Palette validation
+
+`bash .claude/skills/verify-kame/validate-palettes.sh` runs the dataviz validator over the series, split, compare and sensitivity palettes in light and dark. It exits non-zero on any FAIL or WARN and prints `ALL KAME PALETTES CLEAN` when clean (last clean run: all 8 palettes, no warnings). `drive.sh` runs it too. `src/client/palette.test.ts` pins the same contrast floors from `styles.css`.
