@@ -10,6 +10,8 @@
 - Changing the offset balance updates chart and cards. `/?offsetStart=0` preloads offset 0: gap and savings are zero (`0.0 yrs`, `$0`).
 - Scenarios API: `POST /api/scenarios` with `{name, inputs}` returns 201 and `{id, name, inputs, createdAt, updatedAt}`. `GET /api/scenarios` lists them, `GET|PUT|DELETE /api/scenarios/:id` read, replace (200) and remove (204). Unknown ids return 404, bad bodies 400. Scenarios survive a server restart (sqlite).
 - Scenario controls on `/`: a name field (`data-scenario="name"`), `save` button, a picker (`select`) of saved scenarios and a `load` button. Saving the form then loading it after a page reload restores the six fields, chart and cards.
+- Brand: `/` has a `header` holding a turtle icon (`img[data-brand="turtle"]`, `/favicon.svg`) and the `h1` `kame`. `index.html` links `<link rel="icon" type="image/svg+xml" href="/favicon.svg">` and `GET /favicon.svg` returns 200 `image/svg+xml`.
+- Deploy: `Containerfile`, `deploy/kame.container` (Quadlet, volume `~/kame-data:/data`, `KAME_DB=/data/kame.db`, port 8790), `deploy/Caddyfile.snippet`, `scripts/deploy-hana.sh`, `docs/hana-server.md`. `docker build -f Containerfile .` succeeds and the container answers `/api/health` with the db on the mounted volume. Nothing is deployed by the drive.
 
 ## How to get to it (user POV)
 
@@ -31,6 +33,8 @@ Steps it runs, with what each returns:
 7. `/api/scenarios` is empty, a POST shows in the list, survives a server restart, PUT updates, DELETE returns 204, and unknown ids return 404 on GET, PUT and DELETE.
 8. Headless Chrome (driven over the DevTools protocol by `ui-scenarios.mjs`) edits the form, saves a scenario, reloads to the defaults, loads the scenario and sees identical fields, cards and three chart series.
 5. `curl -f /` returns HTML containing `<title>kame</title>` and the built client script tag. The `h1` text `kame` is rendered by React, so confirm it in a browser.
+
+9. Deploy artefacts exist, the Quadlet mounts a volume for sqlite, `docker build -f Containerfile` succeeds, and the container (run with a temp volume and a free port) returns the health body, `/favicon.svg`, and creates `kame.db` on the volume. Needs docker.
 
 ## Gotchas
 

@@ -54,3 +54,11 @@ describe('view model', () => {
     expect(big).toBeGreaterThan(small);
   });
 });
+
+describe('brand header', () => {
+  const html = renderToStaticMarkup(<App />);
+
+  it('shows the kame name beside the turtle icon', () => {
+    expect(html).toMatch(/<header[^>]*>.*<img[^>]*data-brand="turtle"[^>]*src="\/favicon\.svg".*<h1>kame<\/h1>/);
+  });
+});
