@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Chart } from './Chart';
+import { SensitivityChart } from './SensitivityChart';
+import { SplitChart } from './SplitChart';
+import { paymentSplit, sensitivityGrid } from './charts';
 import { buildView, DEFAULT_INPUTS, type FormInputs } from './model';
 import type { Frequency } from '../engine';
 
@@ -43,6 +46,17 @@ export function App() {
     }
   }, [inputs, valid]);
 
+  const split = useMemo(() => (view ? paymentSplit(view.result) : null), [view]);
+  const { principal, ratePct, termYears, frequency } = inputs;
+  const grid = useMemo(() => {
+    if (!view) return null;
+    try {
+      return sensitivityGrid({ ...DEFAULT_INPUTS, principal, ratePct, termYears, frequency });
+    } catch {
+      return null;
+    }
+  }, [view !== null, principal, ratePct, termYears, frequency]);
+
   return (
     <main>
       <h1>kame</h1>
@@ -80,6 +94,8 @@ export function App() {
             </div>
           </dl>
           <Chart points={view.points} />
+          <SplitChart split={split!} />
+          {grid && <SensitivityChart grid={grid} />}
         </>
       ) : (
         <p role="alert" className="invalid">Enter a positive loan amount and term, and non-negative rate and offset amounts.</p>

@@ -60,7 +60,7 @@ describe('sensitivityGrid', () => {
   });
 
   it('responds to loan inputs', () => {
-    const other = sensitivityGrid({ ...DEFAULT_INPUTS, ratePct: 4 });
+    const other = sensitivityGrid({ ...DEFAULT_INPUTS, termYears: 20 });
     expect(other.cells[0]!.payoffDate).not.toBe(grid.cells[0]!.payoffDate);
   });
 });

@@ -7,7 +7,7 @@ const M = { top: 16, right: 24, bottom: 56, left: 76 };
 const PW = W - M.left - M.right;
 const PH = H - M.top - M.bottom;
 
-function niceStep(max: number, ticks: number): number {
+export function niceStep(max: number, ticks: number): number {
   const raw = max / ticks;
   const mag = 10 ** Math.floor(Math.log10(raw));
   const f = raw / mag;
@@ -15,7 +15,7 @@ function niceStep(max: number, ticks: number): number {
 }
 
 const yearOf = (q: Point) => new Date(q.t).getUTCFullYear();
-const compact = (v: number) => (v === 0 ? '0' : v >= 1e6 ? `${v / 1e6}M` : `${v / 1e3}k`);
+export const compact =(v: number) => (v === 0 ? '0' : v >= 1e6 ? `${v / 1e6}M` : `${v / 1e3}k`);
 
 export function Chart({ points }: { points: Point[] }) {
   const [active, setActive] = useState<number | null>(null);

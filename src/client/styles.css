@@ -141,3 +141,54 @@ input, select {
 @media (prefers-reduced-motion: no-preference) {
   input, select { transition: border-color 0.15s ease-out; }
 }
+
+:root {
+  --principal: light-dark(#00b894, #00a888);
+  --interest: light-dark(#6a4ce2, #9887ef);
+  --seq-0: light-dark(#cce3fd, #0e3d7e);
+  --seq-1: light-dark(#84b9f3, #1757ac);
+  --seq-2: light-dark(#338ced, #2370cd);
+  --seq-3: light-dark(#1b64be, #6aabf1);
+  --seq-4: light-dark(#0e3d7e, #cce3fd);
+  --seq-ink-0: light-dark(#191919, #efefef);
+  --seq-ink-1: light-dark(#191919, #efefef);
+  --seq-ink-2: light-dark(#191919, #191919);
+  --seq-ink-3: light-dark(#ffffff, #191919);
+  --seq-ink-4: light-dark(#ffffff, #191919);
+}
+
+.split-panels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 1rem;
+}
+.split-panel { display: grid; gap: 0.25rem; align-content: start; }
+.split-panel h3 { margin: 0; font-size: 1rem; }
+.split-totals { margin: 0; color: var(--text-2); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.split-totals b { color: var(--text); }
+
+.part { stroke: var(--surface); stroke-width: 1; }
+.part.principal, .swatch.principal { fill: var(--principal); background: var(--principal); }
+.part.interest, .swatch.interest { fill: var(--interest); background: var(--interest); }
+.legend .swatch { block-size: 0.75rem; inline-size: 0.75rem; border-radius: 0.125rem; margin: 0; }
+.hit { fill: transparent; }
+.hit:hover, .hit:focus-visible { fill: color-mix(in oklch, var(--text) 8%, transparent); outline: none; }
+
+.cell { stroke: none; }
+.cell:focus-visible { stroke: var(--text); stroke-width: 2; outline: none; }
+.cell-label { font-size: 12px; font-variant-numeric: tabular-nums; pointer-events: none; }
+.seq-0.cell, .ramp-step.seq-0 { fill: var(--seq-0); background: var(--seq-0); }
+.seq-1.cell, .ramp-step.seq-1 { fill: var(--seq-1); background: var(--seq-1); }
+.seq-2.cell, .ramp-step.seq-2 { fill: var(--seq-2); background: var(--seq-2); }
+.seq-3.cell, .ramp-step.seq-3 { fill: var(--seq-3); background: var(--seq-3); }
+.seq-4.cell, .ramp-step.seq-4 { fill: var(--seq-4); background: var(--seq-4); }
+.cell-label.seq-0 { fill: var(--seq-ink-0); }
+.cell-label.seq-1 { fill: var(--seq-ink-1); }
+.cell-label.seq-2 { fill: var(--seq-ink-2); }
+.cell-label.seq-3 { fill: var(--seq-ink-3); }
+.cell-label.seq-4 { fill: var(--seq-ink-4); }
+.ramp { gap: 0.25rem 0; }
+.ramp li:first-child { margin-inline-end: 1rem; }
+.ramp li { gap: 0.25rem; }
+.ramp-step { display: inline-block; inline-size: 2rem; block-size: 0.75rem; border-radius: 0.125rem; }
+.plot .tooltip.flip { translate: calc(-100% - 0.75rem) 0; }
