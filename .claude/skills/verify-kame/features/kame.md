@@ -31,13 +31,9 @@ bash .claude/skills/verify-kame/drive.sh
 
 Tanuki adapter alone: `bash .claude/skills/verify-kame/drive-tanuki.sh` (needs `npm run build` first; starts a stub tanuki and three kame servers, with `TANUKI_URL` unset, dead and live).
 
-<<<<<<< HEAD
 Tanuki UI alone: `bash .claude/skills/verify-kame/drive-tanuki-ui.sh` (builds, starts a stub tanuki plus a kame with tanuki dead and one with it live, drives Chrome over CDP against both with `ui-tanuki.mjs`).
 
-Steps it runs, with what each returns:
-=======
 Steps it runs, with what each returns (drive.sh needs headless Chrome, set `CHROME` if not found, and docker):
->>>>>>> ffc9f13895405942efcbaebac3fb24ebf18d4300
 
 1. `npm test` exits 0 and vitest reports passed tests.
 2. `npm run build` exits 0 and creates `dist/client/index.html`.
