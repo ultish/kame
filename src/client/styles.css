@@ -141,3 +141,30 @@ input, select {
 @media (prefers-reduced-motion: no-preference) {
   input, select { transition: border-color 0.15s ease-out; }
 }
+
+.scenarios {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  align-items: end;
+  gap: 1rem;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.scenarios .status { grid-column: 1 / -1; margin: 0; min-block-size: 1.5em; color: var(--text-2); font-size: 0.875rem; }
+
+button {
+  font: inherit;
+  color: var(--text);
+  background: var(--page);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.875rem;
+  min-block-size: 2.5rem;
+  cursor: pointer;
+}
+button:active { translate: 0 1px; }
+@media (hover: hover) and (pointer: fine) {
+  button:hover { background: color-mix(in oklch, var(--page), var(--accent) 12%); }
+}
