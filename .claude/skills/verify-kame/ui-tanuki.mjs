@@ -26,6 +26,8 @@ const ev = async (expression) => {
 };
 const until = async (expression, what) => {
   for (let i = 0; i < 50; i++) { if (await ev(expression)) return; await sleep(100); }
+  fail(`timed out waiting for ${what}`);
+};
 
 await cdp('Page.navigate', { url: `${base}/` });
 await until(`!!document.querySelector('form [name=principal]')`, 'form');
