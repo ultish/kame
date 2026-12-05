@@ -80,4 +80,6 @@ for m in GET DELETE; do [ "$(curl -s -o /dev/null -w '%{http_code}' -X $m "$api/
 [ "$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'content-type: application/json' -d "$body" "$api/99999")" = 404 ] || { echo "PUT unknown id not 404"; exit 1; }
 echo "scenarios api ok"
 node "$(dirname "$0")/ui-scenarios.mjs" "$CHROME" "http://localhost:$port" "$tmp/model.mjs" "$tmp/chrome-ui"
+npx esbuild src/client/compareModel.ts --bundle --platform=node --format=esm --outfile="$tmp/compare.mjs" --log-level=error
+node "$(dirname "$0")/ui-compare.mjs" "$CHROME" "http://localhost:$port" "$tmp/model.mjs" "$tmp/chrome-cmp" "$tmp/compare.mjs"
 echo "kame drive OK on port $port"
