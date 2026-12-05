@@ -84,6 +84,7 @@ grep -q 'reverse_proxy 127.0.0.1:8790' deploy/Caddyfile.snippet || { echo "Caddy
 img="kame-verify-$$"
 docker build -f Containerfile -t "$img" . >"$tmp/docker-build.log" 2>&1 || { tail -30 "$tmp/docker-build.log"; exit 1; }
 cport=$(node -e 'const s=require("net").createServer().listen(0,()=>{console.log(s.address().port);s.close()})')
+mkdir -p "$tmp/cdata" && chmod 777 "$tmp/cdata"
 cid=$(docker run -d --rm -p "$cport:8790" -v "$tmp/cdata:/data" "$img")
 trap 'docker rm -f "$cid" >/dev/null 2>&1 || true; docker rmi -f "$img" >/dev/null 2>&1 || true; cleanup' EXIT
 for _ in $(seq 1 50); do curl -fs "http://localhost:$cport/api/health" >/dev/null 2>&1 && break; sleep 0.2; done
