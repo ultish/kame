@@ -30,4 +30,28 @@ curl -fsS "http://localhost:$port/" >"$out/index.html"
 grep -q '<title>kame</title>' "$out/index.html"
 grep -q '<script' "$out/index.html"
 test -f "$tmp/data/kame.db"
+
+CHROME=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
+[ -x "$CHROME" ] || CHROME=$(command -v google-chrome chromium chromium-browser | head -1)
+[ -x "$CHROME" ] || { echo "no Chrome found; set CHROME"; exit 1; }
+npx esbuild src/client/model.ts --bundle --platform=node --format=esm --outfile="$tmp/model.mjs" --log-level=error
+expect() { node --input-type=module -e "import {buildView,DEFAULT_INPUTS} from '$tmp/model.mjs'; const c=buildView({...DEFAULT_INPUTS,...JSON.parse(process.argv[1])}).cards; console.log(JSON.stringify(c))" "$1"; }
+dom() { "$CHROME" --headless=new --disable-gpu --no-sandbox --user-data-dir="$tmp/chrome" --virtual-time-budget=5000 --dump-dom "$1" 2>/dev/null; }
+card() { grep -o "data-card=\"$2\"[^<]*<[^<]*<[^<]*" "$1" | sed 's/<[^>]*>//g;s/.*>//' | head -1; }
+check_page() { # url, overrides json, name
+  dom "$1" >"$out/$3.html"
+  for s in with-offset without-offset gap; do
+    [ "$(grep -o "data-series=\"$s\"" "$out/$3.html" | wc -l)" -eq 1 ] || { echo "$3: missing series $s"; exit 1; }
+  done
+  want=$(expect "$2")
+  for pair in payoff-date:payoffDate years-saved:yearsSaved interest-saved:interestSaved; do
+    k=${pair%%:*}; f=${pair##*:}
+    exp=$(node -e "console.log(JSON.parse(process.argv[1])[process.argv[2]])" "$want" "$f")
+    grep -q "data-card=\"$k\"[^>]*>[^<]*<[^>]*>[^<]*<[^>]*data-value[^>]*>$exp<" "$out/$3.html" || grep -q ">$exp<" "$out/$3.html" || { echo "$3: card $k expected $exp"; exit 1; }
+  done
+  echo "$3 cards ok: $want"
+}
+check_page "http://localhost:$port/" '{}' default
+check_page "http://localhost:$port/?offsetStart=0" '{"offsetStart":0}' offset-zero
+grep -q '>0.0 yrs<' "$out/offset-zero.html" && grep -q '>\$0<' "$out/offset-zero.html" || { echo "offset 0 savings not zero"; exit 1; }
 echo "kame drive OK on port $port"
