@@ -54,4 +54,23 @@ check_page() { # url, overrides json, name
 check_page "http://localhost:$port/" '{}' default
 check_page "http://localhost:$port/?offsetStart=0" '{"offsetStart":0}' offset-zero
 grep -q 'data-card="years-saved">0.0 yrs<' "$out/offset-zero.html" && grep -q 'data-card="interest-saved">\$0<' "$out/offset-zero.html" || { echo "offset 0 savings not zero"; exit 1; }
+
+api="http://localhost:$port/api/scenarios"
+body='{"name":"Drive","inputs":{"principal":650000,"ratePct":5.5,"termYears":25,"frequency":"fortnightly","offsetStart":40000,"offsetContribution":200}}'
+[ "$(curl -fsS "$api")" = '[]' ] || { echo "scenarios should start empty"; exit 1; }
+curl -fsS -X POST -H 'content-type: application/json' -d "$body" "$api" >"$out/scenario-created.json"
+sid=$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1])).id)' "$out/scenario-created.json")
+curl -fsS "$api" >"$out/scenarios.json"
+node -e 'const l=JSON.parse(require("fs").readFileSync(process.argv[1]));if(l.length!==1||l[0].name!=="Drive"||l[0].inputs.principal!==650000||l[0].inputs.frequency!=="fortnightly")process.exit(1)' "$out/scenarios.json" || { echo "listed scenario differs"; exit 1; }
+kill "$pid"; wait "$pid" 2>/dev/null || true
+PORT=$port KAME_DB="$tmp/data/kame.db" npm start >>"$tmp/server.log" 2>&1 &
+pid=$!
+for _ in $(seq 1 50); do curl -fs "http://localhost:$port/api/health" >/dev/null 2>&1 && break; sleep 0.2; done
+curl -fsS "$api/$sid" | grep -q '"name":"Drive"' || { echo "scenario lost after restart"; exit 1; }
+[ "$(curl -fsS -X PUT -H 'content-type: application/json' -d '{"name":"Renamed","inputs":{"principal":700000,"ratePct":5,"termYears":20,"frequency":"monthly","offsetStart":0,"offsetContribution":0}}' "$api/$sid" | node -e 'const s=JSON.parse(require("fs").readFileSync(0));console.log(s.name,s.inputs.principal)')" = 'Renamed 700000' ] || { echo "PUT did not update"; exit 1; }
+[ "$(curl -s -o /dev/null -w '%{http_code}' -X DELETE "$api/$sid")" = 204 ] || { echo "DELETE not 204"; exit 1; }
+for m in GET DELETE; do [ "$(curl -s -o /dev/null -w '%{http_code}' -X $m "$api/$sid")" = 404 ] || { echo "$m after delete not 404"; exit 1; }; done
+[ "$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H 'content-type: application/json' -d "$body" "$api/99999")" = 404 ] || { echo "PUT unknown id not 404"; exit 1; }
+echo "scenarios api ok"
+node "$(dirname "$0")/ui-scenarios.mjs" "$CHROME" "http://localhost:$port" "$tmp/model.mjs" "$tmp/chrome-ui"
 echo "kame drive OK on port $port"
