@@ -5,7 +5,7 @@ import { compareScenarios, type SavedScenario } from './compareModel';
 import { SensitivityChart } from './SensitivityChart';
 import { SplitChart } from './SplitChart';
 import { paymentSplit, sensitivityGrid } from './charts';
-import { buildView, DEFAULT_INPUTS, type FormInputs } from './model';
+import { buildView, DEFAULT_INPUTS, DEFAULT_RECYCLING, type FormInputs, type RecyclingParams } from './model';
 import type { Frequency } from '../engine';
 
 const FREQUENCIES: Frequency[] = ['weekly', 'fortnightly', 'monthly'];
@@ -106,6 +106,15 @@ function Field({ label, name, value, step, onChange }: { label: string; name: (t
   );
 }
 
+function RecycleField({ label, name, value, step, onChange }: { label: string; name: keyof RecyclingParams; value: number; step: number; onChange: (v: number) => void }) {
+  return (
+    <label>
+      <span>{label}</span>
+      <input type="number" name={name} data-recycling={name} inputMode="decimal" min={0} step={step} value={value} onChange={(e) => onChange(e.target.valueAsNumber)} />
+    </label>
+  );
+}
+
 function ComparePanel({ saved }: { saved: Scenario[] }) {
   const [picked, setPicked] = useState<number[]>([]);
   const rows = useMemo(() => compareScenarios(saved.filter((s) => picked.includes(s.id))), [saved, picked]);
@@ -134,18 +143,22 @@ function ComparePanel({ saved }: { saved: Scenario[] }) {
 export function App() {
   const [inputs, setInputs] = useState(initialInputs);
   const [saved, setSaved] = useState<Scenario[]>([]);
+  const [recycleOn, setRecycleOn] = useState(false);
+  const [recycle, setRecycle] = useState<RecyclingParams>(DEFAULT_RECYCLING);
+  const setR = (k: keyof RecyclingParams, v: number) => setRecycle((r) => ({ ...r, [k]: v }));
   const set = <K extends keyof FormInputs>(k: K, v: FormInputs[K]) => setInputs((s) => ({ ...s, [k]: v }));
 
   const valid =
-    inputs.principal > 0 && inputs.termYears >= 1 / 12 && inputs.ratePct >= 0 && inputs.offsetStart >= 0 && inputs.offsetContribution >= 0;
+    inputs.principal > 0 && inputs.termYears >= 1 / 12 && inputs.ratePct >= 0 && inputs.offsetStart >= 0 && inputs.offsetContribution >= 0 &&
+    (!recycleOn || (recycle.amountPerPeriod >= 0 && recycle.investmentReturn >= 0 && recycle.taxRate >= 0 && recycle.taxRate <= 100));
   const view = useMemo(() => {
     if (!valid) return null;
     try {
-      return buildView(inputs);
+      return buildView(inputs, recycleOn ? recycle : null);
     } catch {
       return null;
     }
-  }, [inputs, valid]);
+  }, [inputs, valid, recycleOn, recycle]);
 
   const split = useMemo(() => (view ? paymentSplit(view.result) : null), [view]);
   const { principal, ratePct, termYears, frequency } = inputs;
@@ -180,6 +193,19 @@ export function App() {
         <Field label="Offset balance ($)" name="offsetStart" value={inputs.offsetStart} step={1000} onChange={(v) => set('offsetStart', v)} />
         <Field label="Added to offset each repayment ($)" name="offsetContribution" value={inputs.offsetContribution} step={50} onChange={(v) => set('offsetContribution', v)} />
       </form>
+      <fieldset className="recycling" aria-label="Debt recycling">
+        <label className="toggle">
+          <input type="checkbox" data-recycling="toggle" checked={recycleOn} onChange={(e) => setRecycleOn(e.target.checked)} />
+          <span>Debt recycling</span>
+        </label>
+        {recycleOn && (
+          <>
+            <RecycleField label="Recycled each repayment ($)" name="amountPerPeriod" value={recycle.amountPerPeriod} step={100} onChange={(v) => setR('amountPerPeriod', v)} />
+            <RecycleField label="Investment return (% a year)" name="investmentReturn" value={recycle.investmentReturn} step={0.5} onChange={(v) => setR('investmentReturn', v)} />
+            <RecycleField label="Tax rate (%)" name="taxRate" value={recycle.taxRate} step={1} onChange={(v) => setR('taxRate', v)} />
+          </>
+        )}
+      </fieldset>
       <Scenarios inputs={inputs} onLoad={setInputs} saved={saved} setSaved={setSaved} />
       <ComparePanel saved={saved} />
       {view ? (
@@ -198,8 +224,21 @@ export function App() {
               <dt>Interest saved</dt>
               <dd data-card="interest-saved">{view.cards.interestSaved}</dd>
             </div>
+            {view.recycling && (
+              <>
+                <div className="card">
+                  <dt>Portfolio at payoff</dt>
+                  <dd data-card="portfolio">{view.recycling.portfolioValue}</dd>
+                  <small>{view.recycling.investmentLoan} investment loan left</small>
+                </div>
+                <div className="card">
+                  <dt>Tax refunds</dt>
+                  <dd data-card="tax-refunds">{view.recycling.taxRefunds}</dd>
+                </div>
+              </>
+            )}
           </dl>
-          <Chart points={view.points} />
+          <Chart points={view.points} recycling={recycleOn} />
           <SplitChart split={split!} />
           {grid && <SensitivityChart grid={grid} />}
         </>

@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 import { simulateLoan, type LoanInput, type Frequency } from './index';
 
 const base: LoanInput = {
@@ -167,5 +167,57 @@ describe('inputs', () => {
     expect(() => simulateLoan({ ...base, termMonths: 0 })).toThrow(RangeError);
     expect(() => simulateLoan({ ...base, annualRate: -0.01 })).toThrow(RangeError);
     expect(() => simulateLoan({ ...base, startDate: 'nope' })).toThrow(RangeError);
+  });
+});
+
+describe('debt recycling layer', () => {
+  const loan = { principal: 500_000, annualRate: 0.06, termMonths: 360, frequency: 'monthly' as const, offsetStart: 100_000 };
+  const recycling = { amountPerPeriod: 1_000, investmentReturn: 0.07, taxRate: 0.37 };
+
+  it('leaves results identical when no recycling is given', () => {
+    const plain = simulateLoan(loan);
+    expect(simulateLoan({ ...loan, recycling: undefined })).toEqual(plain);
+    expect('recycling' in plain.withOffset.summary).toBe(false);
+  });
+
+  it('is deterministic for the same parameters', () => {
+    expect(simulateLoan({ ...loan, recycling })).toEqual(simulateLoan({ ...loan, recycling }));
+  });
+
+  it('changes the outputs when on, and the loan still pays off to zero', () => {
+    const plain = simulateLoan(loan);
+    const on = simulateLoan({ ...loan, recycling });
+    expect(on.withOffset.summary.payoffDate < plain.withOffset.summary.payoffDate).toBe(true);
+    expect(on.withOffset.schedule.at(-1)!.balance).toBe(0);
+    const r = on.withOffset.summary.recycling!;
+    expect(r.portfolioValue).toBeGreaterThan(r.investmentLoan);
+    expect(r.taxRefunds).toBeGreaterThan(0);
+  });
+
+  it('moves the first period balance by exactly the recycled amount', () => {
+    const plain = simulateLoan(loan).withOffset.schedule[0]!;
+    const on = simulateLoan({ ...loan, recycling }).withOffset.schedule[0]!;
+    expect(on.balance).toBe(plain.balance - 1_000);
+    expect(on.investmentLoan).toBe(1_000);
+    expect(on.portfolio).toBe(1_000);
+    expect(simulateLoan({ ...loan, recycling }).withOffset.schedule[1]!.portfolio).toBeGreaterThan(2_000);
+  });
+
+  it('with zero tax rate pays no refunds, and a larger tax rate refunds more', () => {
+    const none = simulateLoan({ ...loan, recycling: { ...recycling, taxRate: 0 } }).withOffset.summary.recycling!;
+    const hi = simulateLoan({ ...loan, recycling }).withOffset.summary.recycling!;
+    expect(none.taxRefunds).toBe(0);
+    expect(hi.taxRefunds).toBeGreaterThan(0);
+  });
+
+  it('a higher investment return grows the portfolio more', () => {
+    const lo = simulateLoan({ ...loan, recycling: { ...recycling, investmentReturn: 0.02 } }).withOffset.summary.recycling!;
+    const hi = simulateLoan({ ...loan, recycling: { ...recycling, investmentReturn: 0.1 } }).withOffset.summary.recycling!;
+    expect(hi.portfolioValue).toBeGreaterThan(lo.portfolioValue);
+  });
+
+  it('rejects negative parameters', () => {
+    expect(() => simulateLoan({ ...loan, recycling: { ...recycling, taxRate: 1.2 } })).toThrow(RangeError);
+    expect(() => simulateLoan({ ...loan, recycling: { ...recycling, amountPerPeriod: -1 } })).toThrow(RangeError);
   });
 });

@@ -25,6 +25,30 @@ export interface LoanInput {
   offsetContribution?: number;
   /** ISO date (YYYY-MM-DD) the loan starts accruing. Default 2026-01-01. */
   startDate?: string;
+  /** Debt-recycling layer. Omit for the plain loan; results are then unchanged. */
+  recycling?: RecyclingInput;
+}
+
+/**
+ * Each repayment, `amountPerPeriod` is moved from the home loan into a tax-deductible
+ * investment loan at the same rate and invested. Total debt is unchanged; the
+ * investment loan's interest is capitalised and `taxRate` of each monthly charge
+ * is refunded as a reduction of the home loan.
+ */
+export interface RecyclingInput {
+  amountPerPeriod: number;
+  /** Annual return of the portfolio as a fraction, compounded daily. */
+  investmentReturn: number;
+  /** Marginal tax rate as a fraction, 0 to 1. */
+  taxRate: number;
+}
+
+export interface RecyclingSummary {
+  /** Investment loan outstanding at payoff of the home loan. */
+  investmentLoan: number;
+  portfolioValue: number;
+  /** Total tax refunds applied to the home loan. */
+  taxRefunds: number;
 }
 
 export interface PeriodRow {
@@ -41,12 +65,16 @@ export interface PeriodRow {
   balance: number;
   /** Offset balance after the contribution. Always 0 in the no-offset run. */
   offsetBalance: number;
+  /** Only present when the recycling layer is on. */
+  investmentLoan?: number;
+  portfolio?: number;
 }
 
 export interface RunSummary {
   payoffDate: string;
   totalInterest: number;
   periods: number;
+  recycling?: RecyclingSummary;
 }
 
 export interface Run {
@@ -128,6 +156,7 @@ interface Resolved {
   offsetStartCents: number;
   offsetContributionCents: number;
   startDay: number;
+  recycling?: { amountCents: number; investmentReturn: number; taxRate: number };
 }
 
 function resolve(input: LoanInput): Resolved {
@@ -145,7 +174,13 @@ function resolve(input: LoanInput): Resolved {
   const repayment = input.repayment ?? annuityPayment(principal, annualRate, ppy, n);
   if (!(repayment > 0)) throw new RangeError('repayment must be positive');
 
+  const rc = input.recycling;
+  if (rc && !(rc.amountPerPeriod >= 0 && rc.investmentReturn >= 0 && rc.taxRate >= 0 && rc.taxRate <= 1)) {
+    throw new RangeError('recycling needs amount and return of zero or more, and a tax rate between 0 and 1');
+  }
+
   return {
+    recycling: rc && { amountCents: toCents(rc.amountPerPeriod), investmentReturn: rc.investmentReturn, taxRate: rc.taxRate },
     principalCents: toCents(principal),
     annualRate,
     frequency,
@@ -171,9 +206,18 @@ function simulate(r: Resolved, useOffset: boolean): Run {
   let nextPay = payDate(r.startDay, r.frequency, period);
   let cycleInterest = 0;
   let totalInterest = 0;
+  const rc = r.recycling;
+  let investLoan = 0;
+  let investAccrued = 0;
+  let portfolio = 0;
+  let taxRefunds = 0;
 
   for (let day = r.startDay + 1; day - r.startDay <= maxDays; day++) {
     accrued += Math.max(0, balance - offset) * dailyRate;
+    if (rc) {
+      investAccrued += investLoan * dailyRate;
+      portfolio *= 1 + rc.investmentReturn / 365;
+    }
 
     if (day === nextCharge) {
       const charge = Math.round(accrued);
@@ -181,6 +225,14 @@ function simulate(r: Resolved, useOffset: boolean): Run {
       cycleInterest += charge;
       totalInterest += charge;
       accrued = 0;
+      if (rc) {
+        const investCharge = Math.round(investAccrued);
+        investLoan += investCharge;
+        investAccrued = 0;
+        const refund = Math.min(balance, Math.round(investCharge * rc.taxRate));
+        balance -= refund;
+        taxRefunds += refund;
+      }
       nextCharge = addMonths(r.startDay, ++chargeIndex);
     }
 
@@ -196,6 +248,12 @@ function simulate(r: Resolved, useOffset: boolean): Run {
       }
       balance -= payment;
       offset += contribution;
+      if (rc) {
+        const moved = Math.min(rc.amountCents, balance);
+        balance -= moved;
+        investLoan += moved;
+        portfolio += moved;
+      }
       schedule.push({
         period,
         date: formatDay(day),
@@ -204,12 +262,24 @@ function simulate(r: Resolved, useOffset: boolean): Run {
         principalPaid: toDollars(payment - cycleInterest),
         balance: toDollars(balance),
         offsetBalance: toDollars(offset),
+        ...(rc && { investmentLoan: toDollars(investLoan), portfolio: toDollars(Math.round(portfolio)) }),
       });
       cycleInterest = 0;
       if (balance === 0) {
         return {
           schedule,
-          summary: { payoffDate: formatDay(day), totalInterest: toDollars(totalInterest), periods: period },
+          summary: {
+            payoffDate: formatDay(day),
+            totalInterest: toDollars(totalInterest),
+            periods: period,
+            ...(rc && {
+              recycling: {
+                investmentLoan: toDollars(investLoan),
+                portfolioValue: toDollars(Math.round(portfolio)),
+                taxRefunds: toDollars(taxRefunds),
+              },
+            }),
+          },
         };
       }
       nextPay = payDate(r.startDay, r.frequency, ++period);

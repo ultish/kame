@@ -48,6 +48,20 @@ form {
   border-radius: var(--radius);
 }
 
+fieldset.recycling {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+label.toggle { display: flex; align-items: center; gap: 0.5rem; }
+label.toggle input { min-block-size: 0; inline-size: 1.125rem; block-size: 1.125rem; }
+
 label { display: grid; gap: 0.25rem; font-size: 0.875rem; color: var(--text-2); }
 
 input, select {
