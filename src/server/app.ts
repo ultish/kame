@@ -2,6 +2,7 @@ import { createServer as createHttpServer } from 'node:http';
 import { mkdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { dirname, extname, join, normalize } from 'node:path';
 import Database from 'better-sqlite3';
+import { ecosystemStatus, ecosystemUrlsFromEnv, type EcosystemUrls } from './ecosystem';
 import { createTanukiAdapter, type TanukiAdapter } from './tanuki';
 
 const FREQUENCIES = ['weekly', 'fortnightly', 'monthly'];
@@ -45,6 +46,8 @@ export interface ServerOptions {
   dbPath: string;
   clientDir: string;
   tanuki?: TanukiAdapter;
+  ecosystem?: EcosystemUrls;
+  ecosystemTimeoutMs?: number;
 }
 
 const TYPES: Record<string, string> = {
@@ -55,7 +58,7 @@ const TYPES: Record<string, string> = {
   '.json': 'application/json',
 };
 
-export function createServer({ dbPath, clientDir, tanuki = createTanukiAdapter({ baseUrl: process.env.TANUKI_URL, token: process.env.TANUKI_API_TOKEN }) }: ServerOptions) {
+export function createServer({ dbPath, clientDir, ecosystem = ecosystemUrlsFromEnv(process.env), ecosystemTimeoutMs = 1500, tanuki = createTanukiAdapter({ baseUrl: process.env.TANUKI_URL, token: process.env.TANUKI_API_TOKEN }) }: ServerOptions) {
   mkdirSync(dirname(dbPath), { recursive: true });
   const db = new Database(dbPath);
   db.pragma('journal_mode = WAL');
@@ -108,6 +111,10 @@ export function createServer({ dbPath, clientDir, tanuki = createTanukiAdapter({
     if (path === '/api/health') {
       const ok = db.prepare('select 1 as ok').get() as { ok: number };
       return json(200, { status: 'ok', db: ok.ok === 1 ? 'ok' : 'error' });
+    }
+    if (path === '/api/ecosystem-status') {
+      if (req.method !== 'GET') return json(405, { error: 'method not allowed' });
+      return json(200, await ecosystemStatus(ecosystem, ecosystemTimeoutMs));
     }
     if (path === '/api/tanuki/status' || path === '/api/tanuki/import') {
       if (req.method !== 'GET') return json(405, { error: 'method not allowed' });
