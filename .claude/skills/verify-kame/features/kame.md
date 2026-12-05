@@ -17,6 +17,7 @@
 - Brand: `/` has a `header` holding a turtle icon (`img[data-brand="turtle"]`, `/favicon.svg`) and the `h1` `kame`. `index.html` links `<link rel="icon" type="image/svg+xml" href="/favicon.svg">` and `GET /favicon.svg` returns 200 `image/svg+xml`.
 - Deploy: `Containerfile`, `deploy/kame.container` (Quadlet, volume `~/kame-data:/data`, `KAME_DB=/data/kame.db`, port 8790), `deploy/Caddyfile.snippet`, `scripts/deploy-hana.sh`, `docs/hana-server.md`. `docker build -f Containerfile .` succeeds and the container answers `/api/health` with the db on the mounted volume. Nothing is deployed by the drive.
 - Tanuki adapter: `GET /api/tanuki/status` returns 200 `{"available":false}` with `TANUKI_URL` unset or tanuki unreachable, `{"available":true}` when a stub tanuki answers. `GET /api/tanuki/import` returns kame-shaped `inputs` (principal, ratePct, termYears, frequency, offsetStart, offsetContribution), `repayment` `{amount, frequency}` and `strategies` from the stub's finances and strategies, or 503 `{"available":false}` when down, with `/api/health` and `/api/scenarios` unaffected. Documented in `docs/tanuki-adapter.md`.
+- Tanuki import in the UI: `GET /api/tanuki/status` is read on load. With `available:false` there is no enabled `[data-tanuki="import"]` control, no error, and the six manual fields drive chart and cards as before. With a stub available, clicking `[data-tanuki="import"]` fills principal, rate, term, frequency, offset balance and contribution from `/api/tanuki/import`, and chart and cards equal `buildView` for those inputs. Imported strategies are listed read-only (`[data-tanuki-strategy="<id>"]`, each with a `button`); picking one with `isDebtRecycling` pre-fills the recycling fields (amount per repayment = `debtRecycledAmount` / (`horizonYears` x periods per year)) and leaves `[data-recycling="toggle"]` unticked. Return and tax rate are not in tanuki and keep their values.
 
 ## How to get to it (user POV)
 
@@ -29,6 +30,8 @@ bash .claude/skills/verify-kame/drive.sh
 ```
 
 Tanuki adapter alone: `bash .claude/skills/verify-kame/drive-tanuki.sh` (needs `npm run build` first; starts a stub tanuki and three kame servers, with `TANUKI_URL` unset, dead and live).
+
+Tanuki UI alone: `bash .claude/skills/verify-kame/drive-tanuki-ui.sh` (builds, starts a stub tanuki plus a kame with tanuki dead and one with it live, drives Chrome over CDP against both with `ui-tanuki.mjs`).
 
 Steps it runs, with what each returns:
 
