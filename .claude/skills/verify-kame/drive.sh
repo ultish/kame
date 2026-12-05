@@ -54,6 +54,13 @@ check_page() { # url, overrides json, name
 check_page "http://localhost:$port/" '{}' default
 check_page "http://localhost:$port/?offsetStart=0" '{"offsetStart":0}' offset-zero
 grep -q 'data-card="years-saved">0.0 yrs<' "$out/offset-zero.html" && grep -q 'data-card="interest-saved">\$0<' "$out/offset-zero.html" || { echo "offset 0 savings not zero"; exit 1; }
+npx esbuild src/client/charts.ts --bundle --platform=node --format=esm --outfile="$tmp/charts.mjs" --log-level=error
+check_charts() { node .claude/skills/verify-kame/check-charts.mjs "$tmp" "$out/$1.html" "$2"; }
+check_charts default '{}'
+check_charts offset-zero '{"offsetStart":0}'
+dom "http://localhost:$port/?principal=300000&ratePct=4&termYears=20&frequency=fortnightly&offsetContribution=500" >"$out/changed.html"
+check_charts changed '{"principal":300000,"ratePct":4,"termYears":20,"frequency":"fortnightly","offsetContribution":500}'
+cmp -s "$out/default.html" "$out/changed.html" && { echo "charts did not change with inputs"; exit 1; }
 
 api="http://localhost:$port/api/scenarios"
 body='{"name":"Drive","inputs":{"principal":650000,"ratePct":5.5,"termYears":25,"frequency":"fortnightly","offsetStart":40000,"offsetContribution":200}}'
