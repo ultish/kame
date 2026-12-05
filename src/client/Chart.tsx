@@ -17,7 +17,7 @@ export function niceStep(max: number, ticks: number): number {
 const yearOf = (q: Point) => new Date(q.t).getUTCFullYear();
 export const compact =(v: number) => (v === 0 ? '0' : v >= 1e6 ? `${v / 1e6}M` : `${v / 1e3}k`);
 
-export function Chart({ points }: { points: Point[] }) {
+export function Chart({ points, recycling = false }: { points: Point[]; recycling?: boolean }) {
   const [active, setActive] = useState<number | null>(null);
   const titleId = useId();
   const first = points[0]!;
@@ -71,8 +71,8 @@ export function Chart({ points }: { points: Point[] }) {
   const flip = p ? x(p.t) > W * 0.6 : false;
 
   return (
-    <figure className="chart">
-      <figcaption id={titleId}>Loan balance over time, with and without the offset account</figcaption>
+    <figure className="chart" data-chart-mode={recycling ? 'recycling' : 'plain'}>
+      <figcaption id={titleId}>Loan balance over time, with and without the offset account{recycling ? ', with debt recycling' : ''}</figcaption>
       <ul className="legend">
         <li><svg width="22" height="8" aria-hidden="true"><line x1="0" x2="22" y1="4" y2="4" className="key-without" /></svg>Without offset</li>
         <li><svg width="22" height="8" aria-hidden="true"><line x1="0" x2="22" y1="4" y2="4" className="key-with" /></svg>With offset</li>

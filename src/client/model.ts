@@ -1,5 +1,14 @@
 import { simulateLoan, type Frequency, type SimulationResult } from '../engine';
 
+/** Form-level recycling parameters: return and tax rate are percentages. */
+export interface RecyclingParams {
+  amountPerPeriod: number;
+  investmentReturn: number;
+  taxRate: number;
+}
+
+export const DEFAULT_RECYCLING: RecyclingParams = { amountPerPeriod: 1_000, investmentReturn: 7, taxRate: 37 };
+
 export interface FormInputs {
   principal: number;
   ratePct: number;
@@ -35,7 +44,14 @@ export interface Cards {
   interestSaved: string;
 }
 
+export interface RecyclingCards {
+  portfolioValue: string;
+  investmentLoan: string;
+  taxRefunds: string;
+}
+
 export interface View {
+  recycling: RecyclingCards | null;
   result: SimulationResult;
   points: Point[];
   cards: Cards;
@@ -44,7 +60,7 @@ export interface View {
 const DAYS_PER_YEAR = 365.25;
 const toMs = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
 
-export function buildView(inputs: FormInputs): View {
+export function buildView(inputs: FormInputs, recycling: RecyclingParams | null = null): View {
   const result = simulateLoan({
     principal: inputs.principal,
     annualRate: inputs.ratePct / 100,
@@ -53,7 +69,13 @@ export function buildView(inputs: FormInputs): View {
     offsetStart: inputs.offsetStart,
     offsetContribution: inputs.offsetContribution,
     startDate: START_DATE,
+    recycling: recycling ? {
+      amountPerPeriod: recycling.amountPerPeriod,
+      investmentReturn: recycling.investmentReturn / 100,
+      taxRate: recycling.taxRate / 100,
+    } : undefined,
   });
+  const rs = result.withOffset.summary.recycling;
   const base = result.withoutOffset.schedule;
   const off = result.withOffset.schedule;
   const points: Point[] = [
@@ -67,6 +89,9 @@ export function buildView(inputs: FormInputs): View {
   ];
   const s = result.summary;
   return {
+    recycling: rs
+      ? { portfolioValue: formatMoney(rs.portfolioValue), investmentLoan: formatMoney(rs.investmentLoan), taxRefunds: formatMoney(rs.taxRefunds) }
+      : null,
     result,
     points,
     cards: {

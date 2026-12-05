@@ -62,3 +62,28 @@ describe('brand header', () => {
     expect(html).toMatch(/<header[^>]*>.*<img[^>]*data-brand="turtle"[^>]*src="\/favicon\.svg".*<h1>kame<\/h1>/);
   });
 });
+
+describe('debt recycling view', () => {
+  const recycling = { amountPerPeriod: 1_000, investmentReturn: 7, taxRate: 37 };
+
+  it('is identical to the plain view when off', () => {
+    expect(buildView(DEFAULT_INPUTS, null)).toEqual(buildView(DEFAULT_INPUTS));
+    expect(buildView(DEFAULT_INPUTS).recycling).toBeNull();
+  });
+
+  it('changes the hero points and cards when on, with portfolio and refund cards', () => {
+    const off = buildView(DEFAULT_INPUTS);
+    const on = buildView(DEFAULT_INPUTS, recycling);
+    expect(on.points[1]!.withOffset).toBe(off.points[1]!.withOffset - 1_000);
+    expect(on.cards.payoffDate).not.toBe(off.cards.payoffDate);
+    expect(on.recycling!.portfolioValue).toMatch(/^\$[\d,]+$/);
+    expect(on.recycling!.taxRefunds).toMatch(/^\$[\d,]+$/);
+  });
+
+  it('renders the toggle unchecked with no recycling cards by default', () => {
+    const html = renderToStaticMarkup(<App />);
+    expect(html).toContain('data-recycling="toggle"');
+    expect(html).not.toContain('data-card="portfolio"');
+    expect(html).toContain('data-chart-mode="plain"');
+  });
+});
