@@ -10,6 +10,7 @@ cleanup() { [ -n "$pid" ] && kill "$pid" 2>/dev/null || true; rm -rf "$tmp"; }
 trap cleanup EXIT
 
 npm test
+bash "$(dirname "$0")/validate-palettes.sh"
 npm run build
 test -f dist/client/index.html
 

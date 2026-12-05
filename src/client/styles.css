@@ -160,16 +160,16 @@ input, select {
 }
 
 :root {
-  --principal: light-dark(#00b894, #00a888);
+  --principal: light-dark(#009a7c, #00a888);
   --interest: light-dark(#6a4ce2, #9887ef);
-  --seq-0: light-dark(#cce3fd, #0e3d7e);
-  --seq-1: light-dark(#84b9f3, #1757ac);
-  --seq-2: light-dark(#338ced, #2370cd);
-  --seq-3: light-dark(#1b64be, #6aabf1);
+  --seq-0: light-dark(#84b9f3, #1757ac);
+  --seq-1: light-dark(#519ced, #2370cd);
+  --seq-2: light-dark(#2370cd, #6aabf1);
+  --seq-3: light-dark(#1757ac, #9dc8f7);
   --seq-4: light-dark(#0e3d7e, #cce3fd);
-  --seq-ink-0: light-dark(#191919, #efefef);
-  --seq-ink-1: light-dark(#191919, #efefef);
-  --seq-ink-2: light-dark(#191919, #191919);
+  --seq-ink-0: light-dark(#191919, #ffffff);
+  --seq-ink-1: light-dark(#191919, #ffffff);
+  --seq-ink-2: light-dark(#ffffff, #191919);
   --seq-ink-3: light-dark(#ffffff, #191919);
   --seq-ink-4: light-dark(#ffffff, #191919);
 }
@@ -258,7 +258,7 @@ button:active { translate: 0 1px; }
   --cmp-1: light-dark(#d9540f, #e76624);
   --cmp-2: light-dark(#1b8a5a, #2fb37a);
   --cmp-3: light-dark(#8a4fd1, #a974e6);
-  --cmp-4: light-dark(#b8890b, #d9a626);
+  --cmp-4: light-dark(#b8890b, #c0912a);
   --cmp-5: light-dark(#c2336b, #e0558c);
 }
 .compare [data-compare-color="0"] { --c: var(--cmp-0); }
