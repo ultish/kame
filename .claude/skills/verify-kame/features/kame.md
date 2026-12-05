@@ -13,6 +13,8 @@
 - Scenarios API: `POST /api/scenarios` with `{name, inputs}` returns 201 and `{id, name, inputs, createdAt, updatedAt}`. `GET /api/scenarios` lists them, `GET|PUT|DELETE /api/scenarios/:id` read, replace (200) and remove (204). Unknown ids return 404, bad bodies 400. Scenarios survive a server restart (sqlite).
 - Scenario controls on `/`: a name field (`data-scenario="name"`), `save` button, a picker (`select`) of saved scenarios and a `load` button. Saving the form then loading it after a page reload restores the six fields, chart and cards.
 - Compare scenarios: below the scenario controls, one checkbox per saved scenario (`data-compare-pick="<name>"`). With two or more ticked, one `path[data-compare-line="<name>"]` balance line per scenario, a legend entry (`data-compare-legend`) each, and a table row (`data-compare-row`) whose `data-cell="payoff"`, `"interest"` and `"saved"` cells equal the engine's with-offset payoff date, total interest and interest saved for that scenario's inputs. With fewer than two ticked there are no lines.
+- Brand: `/` has a `header` holding a turtle icon (`img[data-brand="turtle"]`, `/favicon.svg`) and the `h1` `kame`. `index.html` links `<link rel="icon" type="image/svg+xml" href="/favicon.svg">` and `GET /favicon.svg` returns 200 `image/svg+xml`.
+- Deploy: `Containerfile`, `deploy/kame.container` (Quadlet, volume `~/kame-data:/data`, `KAME_DB=/data/kame.db`, port 8790), `deploy/Caddyfile.snippet`, `scripts/deploy-hana.sh`, `docs/hana-server.md`. `docker build -f Containerfile .` succeeds and the container answers `/api/health` with the db on the mounted volume. Nothing is deployed by the drive.
 
 ## How to get to it (user POV)
 
@@ -36,6 +38,8 @@ Steps it runs, with what each returns:
 9. Headless Chrome (driven over the DevTools protocol by `ui-scenarios.mjs`) edits the form, saves a scenario, reloads to the defaults, loads the scenario and sees identical fields, cards and three chart series.
 10. Headless Chrome (`ui-compare.mjs`) creates three scenarios over the API, ticks them one at a time (0 lines for one, 2 for two, 3 for three), checks legend and table cells equal `compareScenarios` (bundled from `src/client/compareModel.ts`), and that unticking drops a line.
 5. `curl -f /` returns HTML containing `<title>kame</title>` and the built client script tag. The `h1` text `kame` is rendered by React, so confirm it in a browser.
+
+9. Deploy artefacts exist, the Quadlet mounts a volume for sqlite, `docker build -f Containerfile` succeeds, and the container (run with a temp volume and a free port) returns the health body, `/favicon.svg`, and creates `kame.db` on the volume. Needs docker.
 
 ## Gotchas
 

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="kame turtle">
+  <g fill="#3f9b6a">
+    <circle cx="52" cy="38" r="7"/>
+    <rect x="14" y="46" width="9" height="9" rx="3"/>
+    <rect x="37" y="46" width="9" height="9" rx="3"/>
+    <path d="M8 40l-6 3 7 1z"/>
+  </g>
+  <path d="M8 46V34L30 14l22 20v12z" fill="#e5733a" stroke="#8c3d14" stroke-width="2.5" stroke-linejoin="round"/>
+  <rect x="25" y="32" width="10" height="14" rx="1.5" fill="#8c3d14"/>
+  <circle cx="54" cy="36" r="1.4" fill="#12301f"/>
+</svg>

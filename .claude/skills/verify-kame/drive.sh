@@ -29,6 +29,10 @@ grep -qi '^content-type: application/json' "$tmp/headers"
 curl -fsS "http://localhost:$port/" >"$out/index.html"
 grep -q '<title>kame</title>' "$out/index.html"
 grep -q '<script' "$out/index.html"
+grep -q '<link rel="icon" type="image/svg+xml" href="/favicon.svg"' "$out/index.html" || { echo "index.html lacks the favicon link"; exit 1; }
+curl -fsS -D "$tmp/icon-headers" "http://localhost:$port/favicon.svg" >"$out/favicon.svg"
+grep -qi '^content-type: image/svg+xml' "$tmp/icon-headers" || { echo "favicon not served as image/svg+xml"; exit 1; }
+grep -q '<svg' "$out/favicon.svg" || { echo "favicon body is not an svg"; exit 1; }
 test -f "$tmp/data/kame.db"
 
 CHROME=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
@@ -52,6 +56,7 @@ check_page() { # url, overrides json, name
   echo "$3 cards ok: $want"
 }
 check_page "http://localhost:$port/" '{}' default
+grep -q '<header[^>]*>.*data-brand="turtle".*<h1>kame</h1>' "$out/default.html" || { echo "header lacks turtle icon and kame name"; exit 1; }
 check_page "http://localhost:$port/?offsetStart=0" '{"offsetStart":0}' offset-zero
 grep -q 'data-card="years-saved">0.0 yrs<' "$out/offset-zero.html" && grep -q 'data-card="interest-saved">\$0<' "$out/offset-zero.html" || { echo "offset 0 savings not zero"; exit 1; }
 npx esbuild src/client/charts.ts --bundle --platform=node --format=esm --outfile="$tmp/charts.mjs" --log-level=error
@@ -82,4 +87,18 @@ echo "scenarios api ok"
 node "$(dirname "$0")/ui-scenarios.mjs" "$CHROME" "http://localhost:$port" "$tmp/model.mjs" "$tmp/chrome-ui"
 npx esbuild src/client/compareModel.ts --bundle --platform=node --format=esm --outfile="$tmp/compare.mjs" --log-level=error
 node "$(dirname "$0")/ui-compare.mjs" "$CHROME" "http://localhost:$port" "$tmp/model.mjs" "$tmp/chrome-cmp" "$tmp/compare.mjs"
+for f in Containerfile deploy/kame.container deploy/Caddyfile.snippet scripts/deploy-hana.sh docs/hana-server.md; do test -f "$f" || { echo "missing deploy artefact $f"; exit 1; }; done
+grep -q 'Volume=.*:/data' deploy/kame.container && grep -q 'KAME_DB=/data/' deploy/kame.container || { echo "quadlet must mount a volume for the sqlite path"; exit 1; }
+grep -q 'reverse_proxy 127.0.0.1:8790' deploy/Caddyfile.snippet || { echo "Caddy block missing"; exit 1; }
+img="kame-verify-$$"
+docker build -f Containerfile -t "$img" . >"$tmp/docker-build.log" 2>&1 || { tail -30 "$tmp/docker-build.log"; exit 1; }
+cport=$(node -e 'const s=require("net").createServer().listen(0,()=>{console.log(s.address().port);s.close()})')
+mkdir -p "$tmp/cdata" && chmod 777 "$tmp/cdata"
+cid=$(docker run -d --rm -p "$cport:8790" -v "$tmp/cdata:/data" "$img")
+trap 'docker rm -f "$cid" >/dev/null 2>&1 || true; docker rmi -f "$img" >/dev/null 2>&1 || true; cleanup' EXIT
+for _ in $(seq 1 50); do curl -fs "http://localhost:$cport/api/health" >/dev/null 2>&1 && break; sleep 0.2; done
+[ "$(curl -fsS "http://localhost:$cport/api/health")" = '{"status":"ok","db":"ok"}' ] || { echo "container health differs"; exit 1; }
+curl -fsS "http://localhost:$cport/favicon.svg" | grep -q '<svg' || { echo "container lacks favicon"; exit 1; }
+test -f "$tmp/cdata/kame.db" || { echo "sqlite not on the mounted volume"; exit 1; }
+echo "container image ok"
 echo "kame drive OK on port $port"
