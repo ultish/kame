@@ -3,6 +3,43 @@ import { mkdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { dirname, extname, join, normalize } from 'node:path';
 import Database from 'better-sqlite3';
 
+const FREQUENCIES = ['weekly', 'fortnightly', 'monthly'];
+const NUMERIC = ['principal', 'ratePct', 'termYears', 'offsetStart', 'offsetContribution'] as const;
+
+interface ScenarioRow {
+  id: number;
+  name: string;
+  inputs: string;
+  created_at: string;
+  updated_at: string;
+}
+
+const toScenario = (r: ScenarioRow) => ({
+  id: r.id,
+  name: r.name,
+  inputs: JSON.parse(r.inputs),
+  createdAt: r.created_at,
+  updatedAt: r.updated_at,
+});
+
+function parseScenarioBody(raw: string): { name: string; inputs: Record<string, unknown> } | null {
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof body !== 'object' || body === null) return null;
+  const { name, inputs } = body as Record<string, unknown>;
+  if (typeof name !== 'string' || name.trim() === '') return null;
+  if (typeof inputs !== 'object' || inputs === null) return null;
+  const i = inputs as Record<string, unknown>;
+  for (const k of NUMERIC) if (typeof i[k] !== 'number' || !Number.isFinite(i[k])) return null;
+  if (!FREQUENCIES.includes(i.frequency as string)) return null;
+  const clean = { ...Object.fromEntries(NUMERIC.map((k) => [k, i[k]])), frequency: i.frequency };
+  return { name: name.trim(), inputs: clean };
+}
+
 export interface ServerOptions {
   dbPath: string;
   clientDir: string;
@@ -20,6 +57,44 @@ export function createServer({ dbPath, clientDir }: ServerOptions) {
   mkdirSync(dirname(dbPath), { recursive: true });
   const db = new Database(dbPath);
   db.pragma('journal_mode = WAL');
+  db.exec(`create table if not exists scenarios (
+    id integer primary key autoincrement,
+    name text not null,
+    inputs text not null,
+    created_at text not null,
+    updated_at text not null
+  )`);
+  const getRow = db.prepare('select * from scenarios where id = ?');
+
+  function scenarios(method: string, id: number | null, raw: string, json: (s: number, b: unknown) => void, end: (s: number) => void) {
+    const now = new Date().toISOString();
+    if (id === null) {
+      if (method === 'GET') {
+        return json(200, (db.prepare('select * from scenarios order by id').all() as ScenarioRow[]).map(toScenario));
+      }
+      if (method !== 'POST') return json(405, { error: 'method not allowed' });
+      const body = parseScenarioBody(raw);
+      if (!body) return json(400, { error: 'invalid scenario' });
+      const info = db
+        .prepare('insert into scenarios (name, inputs, created_at, updated_at) values (?, ?, ?, ?)')
+        .run(body.name, JSON.stringify(body.inputs), now, now);
+      return json(201, toScenario(getRow.get(info.lastInsertRowid) as ScenarioRow));
+    }
+    const row = getRow.get(id) as ScenarioRow | undefined;
+    if (!row) return json(404, { error: 'not found' });
+    if (method === 'GET') return json(200, toScenario(row));
+    if (method === 'DELETE') {
+      db.prepare('delete from scenarios where id = ?').run(id);
+      return end(204);
+    }
+    if (method === 'PUT') {
+      const body = parseScenarioBody(raw);
+      if (!body) return json(400, { error: 'invalid scenario' });
+      db.prepare('update scenarios set name = ?, inputs = ?, updated_at = ? where id = ?').run(body.name, JSON.stringify(body.inputs), now, id);
+      return json(200, toScenario(getRow.get(id) as ScenarioRow));
+    }
+    return json(405, { error: 'method not allowed' });
+  }
 
   const server = createHttpServer((req, res) => {
     const path = new URL(req.url ?? '/', 'http://x').pathname;
@@ -31,6 +106,18 @@ export function createServer({ dbPath, clientDir }: ServerOptions) {
     if (path === '/api/health') {
       const ok = db.prepare('select 1 as ok').get() as { ok: number };
       return json(200, { status: 'ok', db: ok.ok === 1 ? 'ok' : 'error' });
+    }
+    const m = path.match(/^\/api\/scenarios(?:\/(\d+))?$/);
+    if (m) {
+      let raw = '';
+      req.on('data', (c) => (raw += c));
+      req.on('end', () => {
+        scenarios(req.method ?? 'GET', m[1] ? Number(m[1]) : null, raw, json, (status) => {
+          res.writeHead(status);
+          res.end();
+        });
+      });
+      return;
     }
     if (path.startsWith('/api/')) return json(404, { error: 'not found' });
 

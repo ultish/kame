@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Chart } from './Chart';
 import { SensitivityChart } from './SensitivityChart';
 import { SplitChart } from './SplitChart';
@@ -20,6 +20,84 @@ function initialInputs(): FormInputs {
   const f = q.get('frequency');
   if (FREQUENCIES.includes(f as Frequency)) next.frequency = f as Frequency;
   return next;
+}
+
+interface Scenario {
+  id: number;
+  name: string;
+  inputs: FormInputs;
+}
+
+function Scenarios({ inputs, onLoad }: { inputs: FormInputs; onLoad: (i: FormInputs) => void }) {
+  const [saved, setSaved] = useState<Scenario[]>([]);
+  const [name, setName] = useState('');
+  const [selected, setSelected] = useState('');
+  const [status, setStatus] = useState('');
+
+  const refresh = () =>
+    fetch('/api/scenarios')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((list: Scenario[]) => setSaved(list))
+      .catch(() => setStatus('Could not reach saved scenarios.'));
+  useEffect(() => {
+    void refresh();
+  }, []);
+
+  const save = async () => {
+    const trimmed = name.trim();
+    if (!trimmed) return setStatus('Name the scenario first.');
+    const existing = saved.find((s) => s.name === trimmed);
+    const res = await fetch(existing ? `/api/scenarios/${existing.id}` : '/api/scenarios', {
+      method: existing ? 'PUT' : 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: trimmed, inputs }),
+    });
+    if (!res.ok) return setStatus('Save failed.');
+    const s: Scenario = await res.json();
+    setSelected(String(s.id));
+    setStatus(existing ? `Updated "${s.name}".` : `Saved "${s.name}".`);
+    await refresh();
+  };
+
+  const load = () => {
+    const s = saved.find((x) => String(x.id) === selected);
+    if (!s) return setStatus('Pick a saved scenario.');
+    onLoad(s.inputs);
+    setName(s.name);
+    setStatus(`Loaded "${s.name}".`);
+  };
+
+  const remove = async () => {
+    const s = saved.find((x) => String(x.id) === selected);
+    if (!s) return setStatus('Pick a saved scenario.');
+    const res = await fetch(`/api/scenarios/${s.id}`, { method: 'DELETE' });
+    if (!res.ok) return setStatus('Delete failed.');
+    setSelected('');
+    setStatus(`Deleted "${s.name}".`);
+    await refresh();
+  };
+
+  return (
+    <section className="scenarios" aria-label="Saved scenarios">
+      <label>
+        <span>Scenario name</span>
+        <input type="text" name="scenarioName" data-scenario="name" value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
+      <button type="button" data-scenario="save" onClick={() => void save()}>Save inputs</button>
+      <label>
+        <span>Saved scenarios</span>
+        <select data-scenario="select" value={selected} onChange={(e) => setSelected(e.target.value)}>
+          <option value="">Choose…</option>
+          {saved.map((s) => (
+            <option key={s.id} value={s.id}>{s.name}</option>
+          ))}
+        </select>
+      </label>
+      <button type="button" data-scenario="load" onClick={load}>Load</button>
+      <button type="button" data-scenario="delete" onClick={() => void remove()}>Delete</button>
+      <p role="status" className="status">{status}</p>
+    </section>
+  );
 }
 
 function Field({ label, name, value, step, onChange }: { label: string; name: (typeof NUMERIC)[number]; value: number; step: number; onChange: (v: number) => void }) {
@@ -76,6 +154,7 @@ export function App() {
         <Field label="Offset balance ($)" name="offsetStart" value={inputs.offsetStart} step={1000} onChange={(v) => set('offsetStart', v)} />
         <Field label="Added to offset each repayment ($)" name="offsetContribution" value={inputs.offsetContribution} step={50} onChange={(v) => set('offsetContribution', v)} />
       </form>
+      <Scenarios inputs={inputs} onLoad={setInputs} />
       {view ? (
         <>
           <dl className="cards" aria-label="Headline results">

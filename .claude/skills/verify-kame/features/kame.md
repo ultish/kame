@@ -10,6 +10,8 @@
 - Below the hero chart, `svg[data-split="with-offset"]` and `svg[data-split="without-offset"]` are stacked columns per calendar year (`data-part="interest"` / `"principal"` rects). Their `data-total-interest` equals the engine's total interest for that run and `data-total-principal` equals the loan amount, and the visible totals match.
 - The sensitivity chart is a heatmap of `[data-sens-cell]` cells (`data-balance`, `data-contribution`, `data-payoff` ISO date): starting offset balance by amount added each repayment. A higher balance never has a later `data-payoff`. Both charts re-render from the form inputs.
 - Changing the offset balance updates chart and cards. `/?offsetStart=0` preloads offset 0: gap and savings are zero (`0.0 yrs`, `$0`).
+- Scenarios API: `POST /api/scenarios` with `{name, inputs}` returns 201 and `{id, name, inputs, createdAt, updatedAt}`. `GET /api/scenarios` lists them, `GET|PUT|DELETE /api/scenarios/:id` read, replace (200) and remove (204). Unknown ids return 404, bad bodies 400. Scenarios survive a server restart (sqlite).
+- Scenario controls on `/`: a name field (`data-scenario="name"`), `save` button, a picker (`select`) of saved scenarios and a `load` button. Saving the form then loading it after a page reload restores the six fields, chart and cards.
 
 ## How to get to it (user POV)
 
@@ -29,6 +31,8 @@ Steps it runs, with what each returns:
 4. `curl -f /api/health` returns 200, `Content-Type: application/json`, body `{"status":"ok","db":"ok"}`.
 6. Headless Chrome loads `/` and `/?offsetStart=0`, dumps the DOM, and the script checks the three series elements exist once each and each card text equals the engine's value for the same inputs (bundled from `src/client/model.ts`). With offset 0 the cards read `0.0 yrs` and `$0`.
 7. The drive also checks both charts' `data-*` totals and cell dates against `paymentSplit` and `sensitivityGrid` for the default, `offsetStart=0` and a changed-inputs URL, and that the changed page differs from the default.
+8. `/api/scenarios` is empty, a POST shows in the list, survives a server restart, PUT updates, DELETE returns 204, and unknown ids return 404 on GET, PUT and DELETE.
+9. Headless Chrome (driven over the DevTools protocol by `ui-scenarios.mjs`) edits the form, saves a scenario, reloads to the defaults, loads the scenario and sees identical fields, cards and three chart series.
 5. `curl -f /` returns HTML containing `<title>kame</title>` and the built client script tag. The `h1` text `kame` is rendered by React, so confirm it in a browser.
 
 ## Gotchas
