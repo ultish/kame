@@ -6,6 +6,7 @@ import { SensitivityChart } from './SensitivityChart';
 import { SplitChart } from './SplitChart';
 import { paymentSplit, sensitivityGrid } from './charts';
 import { buildView, DEFAULT_INPUTS, DEFAULT_RECYCLING, type FormInputs, type RecyclingParams } from './model';
+import { recyclingFromStrategy, type TanukiImport } from './tanukiImport';
 import type { Frequency } from '../engine';
 
 const FREQUENCIES: Frequency[] = ['weekly', 'fortnightly', 'monthly'];
@@ -97,6 +98,47 @@ function Scenarios({ inputs, onLoad, saved, setSaved }: { inputs: FormInputs; on
   );
 }
 
+type TanukiData = Extract<TanukiImport, { available: true }>;
+
+function TanukiPanel({ onImport, onPick }: { onImport: (d: TanukiData) => void; onPick: (id: string) => void }) {
+  const [available, setAvailable] = useState(false);
+  const [data, setData] = useState<TanukiData | null>(null);
+  useEffect(() => {
+    fetch('/api/tanuki/status')
+      .then((r) => (r.ok ? r.json() : { available: false }))
+      .then((s: { available: boolean }) => setAvailable(s.available === true))
+      .catch(() => setAvailable(false));
+  }, []);
+  if (!available) return null;
+  const run = async () => {
+    try {
+      const res = await fetch('/api/tanuki/import');
+      if (!res.ok) return setAvailable(false);
+      const d: TanukiImport = await res.json();
+      if (!d.available) return setAvailable(false);
+      setData(d);
+      onImport(d);
+    } catch {
+      setAvailable(false);
+    }
+  };
+  return (
+    <section className="tanuki" data-tanuki-panel aria-label="Import from tanuki">
+      <button type="button" data-tanuki="import" onClick={() => void run()}>Import from tanuki</button>
+      {data && data.strategies.length > 0 && (
+        <ul className="tanuki-strategies" aria-label="Tanuki strategies">
+          {data.strategies.map((s) => (
+            <li key={s.id} data-tanuki-strategy={s.id}>
+              <span>{s.label}</span>
+              {s.isDebtRecycling && <button type="button" onClick={() => onPick(s.id)}>Use recycling</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function Field({ label, name, value, step, onChange }: { label: string; name: (typeof NUMERIC)[number]; value: number; step: number; onChange: (v: number) => void }) {
   return (
     <label>
@@ -148,6 +190,17 @@ export function App() {
   const setR = (k: keyof RecyclingParams, v: number) => setRecycle((r) => ({ ...r, [k]: v }));
   const set = <K extends keyof FormInputs>(k: K, v: FormInputs[K]) => setInputs((s) => ({ ...s, [k]: v }));
 
+  const [strategies, setStrategies] = useState<TanukiData['strategies']>([]);
+  const importTanuki = (d: TanukiData) => {
+    setInputs(d.inputs);
+    setStrategies(d.strategies);
+  };
+  const pickStrategy = (id: string) => {
+    const s = strategies.find((x) => x.id === id);
+    const next = s && recyclingFromStrategy(s, inputs.frequency, recycle);
+    if (next) setRecycle(next);
+  };
+
   const valid =
     inputs.principal > 0 && inputs.termYears >= 1 / 12 && inputs.ratePct >= 0 && inputs.offsetStart >= 0 && inputs.offsetContribution >= 0 &&
     (!recycleOn || (recycle.amountPerPeriod >= 0 && recycle.investmentReturn >= 0 && recycle.taxRate >= 0 && recycle.taxRate <= 100));
@@ -178,6 +231,7 @@ export function App() {
         <h1>kame</h1>
       </header>
       <p className="lede">How much an offset account saves on a mortgage.</p>
+      <TanukiPanel onImport={importTanuki} onPick={pickStrategy} />
       <form onSubmit={(e) => e.preventDefault()} aria-label="Loan and offset inputs">
         <Field label="Loan amount ($)" name="principal" value={inputs.principal} step={1000} onChange={(v) => set('principal', v)} />
         <Field label="Interest rate (% a year)" name="ratePct" value={inputs.ratePct} step={0.05} onChange={(v) => set('ratePct', v)} />
