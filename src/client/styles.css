@@ -187,8 +187,8 @@ input, select {
 .cell-label.seq-2 { fill: var(--seq-ink-2); }
 .cell-label.seq-3 { fill: var(--seq-ink-3); }
 .cell-label.seq-4 { fill: var(--seq-ink-4); }
-.ramp { gap: 0.25rem 0; }
-.ramp li:first-child { margin-inline-end: 1rem; }
+.ramp { gap: 0.25rem 0.5rem; }
+.ramp li:first-child { margin-inline-end: 0.5rem; }
 .ramp li { gap: 0.25rem; }
 .ramp-step { display: inline-block; inline-size: 2rem; block-size: 0.75rem; border-radius: 0.125rem; }
 .plot .tooltip.flip { translate: calc(-100% - 0.75rem) 0; }
