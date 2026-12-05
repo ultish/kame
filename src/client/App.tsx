@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { EcosystemBar } from './NavBar';
 import { Chart } from './Chart';
 import { Compare } from './Compare';
 import { compareScenarios, type SavedScenario } from './compareModel';
@@ -225,6 +226,8 @@ export function App() {
   }, [view !== null, principal, ratePct, termYears, frequency]);
 
   return (
+    <>
+    <EcosystemBar />
     <main>
       <header className="brand">
         <img data-brand="turtle" src="/favicon.svg" alt="" width="44" height="44" />
@@ -300,5 +303,6 @@ export function App() {
         <p role="alert" className="invalid">Enter a positive loan amount and term, and non-negative rate and offset amounts.</p>
       )}
     </main>
+    </>
   );
 }
