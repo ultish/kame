@@ -2,6 +2,7 @@ import { createServer as createHttpServer } from 'node:http';
 import { mkdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { dirname, extname, join, normalize } from 'node:path';
 import Database from 'better-sqlite3';
+import { createTanukiAdapter, type TanukiAdapter } from './tanuki';
 
 const FREQUENCIES = ['weekly', 'fortnightly', 'monthly'];
 const NUMERIC = ['principal', 'ratePct', 'termYears', 'offsetStart', 'offsetContribution'] as const;
@@ -43,6 +44,7 @@ function parseScenarioBody(raw: string): { name: string; inputs: Record<string, 
 export interface ServerOptions {
   dbPath: string;
   clientDir: string;
+  tanuki?: TanukiAdapter;
 }
 
 const TYPES: Record<string, string> = {
@@ -53,7 +55,7 @@ const TYPES: Record<string, string> = {
   '.json': 'application/json',
 };
 
-export function createServer({ dbPath, clientDir }: ServerOptions) {
+export function createServer({ dbPath, clientDir, tanuki = createTanukiAdapter({ baseUrl: process.env.TANUKI_URL, token: process.env.TANUKI_API_TOKEN }) }: ServerOptions) {
   mkdirSync(dirname(dbPath), { recursive: true });
   const db = new Database(dbPath);
   db.pragma('journal_mode = WAL');
@@ -96,7 +98,7 @@ export function createServer({ dbPath, clientDir }: ServerOptions) {
     return json(405, { error: 'method not allowed' });
   }
 
-  const server = createHttpServer((req, res) => {
+  const server = createHttpServer(async (req, res) => {
     const path = new URL(req.url ?? '/', 'http://x').pathname;
     const json = (status: number, body: unknown) => {
       res.writeHead(status, { 'content-type': 'application/json' });
@@ -106,6 +108,12 @@ export function createServer({ dbPath, clientDir }: ServerOptions) {
     if (path === '/api/health') {
       const ok = db.prepare('select 1 as ok').get() as { ok: number };
       return json(200, { status: 'ok', db: ok.ok === 1 ? 'ok' : 'error' });
+    }
+    if (path === '/api/tanuki/status' || path === '/api/tanuki/import') {
+      if (req.method !== 'GET') return json(405, { error: 'method not allowed' });
+      if (path.endsWith('status')) return json(200, await tanuki.status());
+      const result = await tanuki.importData();
+      return json(result.available ? 200 : 503, result);
     }
     const m = path.match(/^\/api\/scenarios(?:\/(\d+))?$/);
     if (m) {
