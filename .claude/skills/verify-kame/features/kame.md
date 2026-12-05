@@ -28,6 +28,8 @@ Run `npm start`, then open `http://localhost:$PORT/` in a browser. The page head
 bash .claude/skills/verify-kame/drive.sh
 ```
 
+Tanuki adapter alone: `bash .claude/skills/verify-kame/drive-tanuki.sh` (needs `npm run build` first; starts a stub tanuki and three kame servers, with `TANUKI_URL` unset, dead and live).
+
 Steps it runs, with what each returns:
 
 1. `npm test` exits 0 and vitest reports passed tests.

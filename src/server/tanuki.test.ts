@@ -87,7 +87,7 @@ test('import maps finances to kame inputs and lists strategies', async () => {
   });
   expect(r.repayment.frequency).toBe('monthly');
   // 600k at 6% over 25 years, monthly: standard amortisation payment
-  expect(r.repayment.amount).toBeCloseTo(3865.85, 2);
+  expect(r.repayment.amount).toBeCloseTo(3865.81, 2);
   expect(r.strategies).toEqual([
     {
       id: 'abc',

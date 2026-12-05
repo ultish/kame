@@ -13,7 +13,6 @@ const s={version:1,strategies:[{id:'abc',label:'Recycle 60k',startDate:'2027-01-
 http.createServer((q,r)=>{const b=q.url==='/api/health'?{ok:true}:q.url==='/api/v1/finances'?f:q.url==='/api/v1/strategies'?s:null;
 r.writeHead(b?200:404,{'content-type':'application/json'});r.end(JSON.stringify(b??{}))}).listen(+process.argv[2]);
 JS
-node "$tmp/stub.mjs" "$(free)" & echo
 sp=$(free); node "$tmp/stub.mjs" "$sp" & pids="$pids $!"
 start() { # name port env...
   local n=$1 p=$2; shift 2
