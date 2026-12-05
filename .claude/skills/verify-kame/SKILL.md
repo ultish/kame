@@ -34,7 +34,7 @@ One scripted drive covers every acceptance step and exits non-zero on any differ
 bash .claude/skills/verify-kame/drive.sh
 ```
 
-It picks a free port and a temp dir, runs test, build, start, curl checks, then stops the server. Proof files go to `$YAGURA_EVIDENCE` when set, otherwise the temp dir. Feature pages: `features/kame.md`.
+It picks a free port and a temp dir, runs test, palette validation, build, start, curl and headless Chrome checks (needs Chrome, `CHROME` overrides the path), the scenarios, compare and recycling UI scripts and a docker image build, then stops what it started. The Tanuki adapter has its own drive, `drive-tanuki.sh` (run `npm run build` first). Proof files go to `$YAGURA_EVIDENCE` when set, otherwise the temp dir. Feature pages: `features/kame.md`.
 
 ## Browser
 
@@ -42,7 +42,7 @@ Open `http://localhost:$PORT/` in a browser. The page shows the heading `kame`. 
 
 ## Evidence
 
-Response bodies of `/` and `/api/health`, saved as `health.json` and `index.html` in `$YAGURA_EVIDENCE`. Run drives through `yagura evidence run --page kame -- bash .claude/skills/verify-kame/drive.sh`.
+Response bodies saved in `$YAGURA_EVIDENCE`: `health.json`, `index.html`, `favicon.svg`, the dumped pages (`default.html`, `offset-zero.html`, `changed.html`) and the scenarios JSON; `drive-tanuki.sh` adds `import.json`. Run drives through `yagura evidence run --page kame -- bash .claude/skills/verify-kame/drive.sh`.
 
 ## Cleanup
 

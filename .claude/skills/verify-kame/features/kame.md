@@ -1,12 +1,12 @@
-# kame skeleton
+# kame
 
 ## Sub-features
 
 - `npm test` runs vitest and passes, including the loan engine tests in `src/engine/engine.test.ts` (known 500000 at 6% over 30 years loan, offset vs no offset, offset zero and offset >= balance, weekly/fortnightly/monthly payoff to exactly zero, offset contributions).
 - `npm run build` produces `dist/`.
-- `npm start` serves the placeholder page at `/`.
+- `npm start` serves the built client at `/` (run `npm run build` first).
 - `GET /api/health` returns 200 with JSON.
-- `/` renders the main page: a form (principal, rate, term, frequency, offset balance, monthly offset contribution), the hero chart (`svg` with `data-series="with-offset"`, `"without-offset"` and `"gap"`, two labelled axes, tooltip on hover or arrow keys, light and dark via `prefers-color-scheme`) and three headline cards (`data-card="payoff-date"`, `"years-saved"`, `"interest-saved"`) that equal the engine summary for the same inputs.
+- `/` renders the main page: a form (principal, rate, term, frequency, offset balance, added to the offset each repayment), the hero chart (`svg` with `data-series="with-offset"`, `"without-offset"` and `"gap"`, two labelled axes, tooltip on hover or arrow keys, light and dark via `prefers-color-scheme`) and three headline cards (`data-card="payoff-date"`, `"years-saved"`, `"interest-saved"`) that equal the engine summary for the same inputs.
 - Below the hero chart, `svg[data-split="with-offset"]` and `svg[data-split="without-offset"]` are stacked columns per calendar year (`data-part="interest"` / `"principal"` rects). Their `data-total-interest` equals the engine's total interest for that run and `data-total-principal` equals the loan amount, and the visible totals match.
 - The sensitivity chart is a heatmap of `[data-sens-cell]` cells (`data-balance`, `data-contribution`, `data-payoff` ISO date): starting offset balance by amount added each repayment. A higher balance never has a later `data-payoff`. Both charts re-render from the form inputs.
 - Changing the offset balance updates chart and cards. `/?offsetStart=0` preloads offset 0: gap and savings are zero (`0.0 yrs`, `$0`).
@@ -30,21 +30,20 @@ bash .claude/skills/verify-kame/drive.sh
 
 Tanuki adapter alone: `bash .claude/skills/verify-kame/drive-tanuki.sh` (needs `npm run build` first; starts a stub tanuki and three kame servers, with `TANUKI_URL` unset, dead and live).
 
-Steps it runs, with what each returns:
+Steps it runs, with what each returns (drive.sh needs headless Chrome, set `CHROME` if not found, and docker):
 
 1. `npm test` exits 0 and vitest reports passed tests.
 2. `npm run build` exits 0 and creates `dist/client/index.html`.
 3. `npm start` with `PORT=<free>` and `KAME_DB=<tmp>/kame.db` serves the app.
 4. `curl -f /api/health` returns 200, `Content-Type: application/json`, body `{"status":"ok","db":"ok"}`.
+5. `curl -f /` returns HTML containing `<title>kame</title>` and the built client script tag. The `h1` text `kame` is rendered by React, so confirm it in a browser.
 6. Headless Chrome loads `/` and `/?offsetStart=0`, dumps the DOM, and the script checks the three series elements exist once each and each card text equals the engine's value for the same inputs (bundled from `src/client/model.ts`). With offset 0 the cards read `0.0 yrs` and `$0`.
 7. The drive also checks both charts' `data-*` totals and cell dates against `paymentSplit` and `sensitivityGrid` for the default, `offsetStart=0` and a changed-inputs URL, and that the changed page differs from the default.
 8. `/api/scenarios` is empty, a POST shows in the list, survives a server restart, PUT updates, DELETE returns 204, and unknown ids return 404 on GET, PUT and DELETE.
 9. Headless Chrome (driven over the DevTools protocol by `ui-scenarios.mjs`) edits the form, saves a scenario, reloads to the defaults, loads the scenario and sees identical fields, cards and three chart series.
 10. Headless Chrome (`ui-compare.mjs`) creates three scenarios over the API, ticks them one at a time (0 lines for one, 2 for two, 3 for three), checks legend and table cells equal `compareScenarios` (bundled from `src/client/compareModel.ts`), and that unticking drops a line.
 11. Headless Chrome (`ui-recycling.mjs`) loads `/`, sees `plain` mode matching the engine, ticks the toggle, sees `recycling` mode with payoff, portfolio and tax-refund cards equal to `buildView(DEFAULT_INPUTS, DEFAULT_RECYCLING)` and a different hero path, then unticks and sees the original chart restored.
-5. `curl -f /` returns HTML containing `<title>kame</title>` and the built client script tag. The `h1` text `kame` is rendered by React, so confirm it in a browser.
-
-9. Deploy artefacts exist, the Quadlet mounts a volume for sqlite, `docker build -f Containerfile` succeeds, and the container (run with a temp volume and a free port) returns the health body, `/favicon.svg`, and creates `kame.db` on the volume. Needs docker.
+12. Deploy artefacts exist, the Quadlet mounts a volume for sqlite, `docker build -f Containerfile` succeeds, and the container (run with a temp volume and a free port) returns the health body, `/favicon.svg`, and creates `kame.db` on the volume. Needs docker.
 
 ## Gotchas
 
