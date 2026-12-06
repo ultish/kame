@@ -43,6 +43,9 @@ await setField('scenarioName', 'UI drive');
 await ev(`document.querySelector('[data-scenario="save"]').click()`);
 await until(`[...document.querySelectorAll('[data-scenario="select"] option')].some((o) => o.textContent.includes('UI drive'))`, 'saved scenario in picker');
 
+await sleep(800);
+await ev(`document.querySelector('[data-working-state="reset"]').click()`);
+await sleep(500);
 await goto(`${base}/`);
 const fresh = await snapshot();
 if (fresh.fields.principal !== '500000') fail(`fresh page should show defaults, got ${fresh.fields.principal}`);
