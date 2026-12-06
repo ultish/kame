@@ -30,7 +30,7 @@ async function freeDeadUrl() {
   return `http://127.0.0.1:${port}`;
 }
 
-async function startKame(ecosystem: { risu: string; kame: string; tanuki: string }, timeoutMs?: number) {
+async function startKame(ecosystem: { risu: string; tanuki: string }, timeoutMs?: number) {
   const dir = mkdtempSync(join(tmpdir(), 'kame-eco-'));
   mkdirSync(join(dir, 'client'));
   writeFileSync(join(dir, 'client', 'index.html'), 'x');
@@ -46,17 +46,17 @@ async function startKame(ecosystem: { risu: string; kame: string; tanuki: string
 test('/api/ecosystem-status reports a live sibling up and a stopped one down', async () => {
   const up = await stub(200);
   const dead = await freeDeadUrl();
-  const base = await startKame({ risu: up, kame: up, tanuki: dead });
+  const base = await startKame({ risu: up, tanuki: dead });
   const res = await fetch(`${base}/api/ecosystem-status`);
   expect(res.status).toBe(200);
-  expect(await res.json()).toEqual({ risu: 'up', kame: 'up', tanuki: 'down' });
+  expect(await res.json()).toEqual({ risu: 'up', tanuki: 'down' });
   expect((await fetch(`${base}/api/health`)).status).toBe(200);
 });
 
 test('a sibling answering 500 is down', async () => {
   const bad = await stub(500);
-  const base = await startKame({ risu: bad, kame: bad, tanuki: bad });
-  expect(await (await fetch(`${base}/api/ecosystem-status`)).json()).toEqual({ risu: 'down', kame: 'down', tanuki: 'down' });
+  const base = await startKame({ risu: bad, tanuki: bad });
+  expect(await (await fetch(`${base}/api/ecosystem-status`)).json()).toEqual({ risu: 'down', tanuki: 'down' });
 });
 
 test('a hanging sibling is down after the timeout and does not hang kame', async () => {
@@ -67,21 +67,22 @@ test('a hanging sibling is down after the timeout and does not hang kame', async
     hang.close();
   });
   const url = `http://127.0.0.1:${port}`;
-  const base = await startKame({ risu: url, kame: url, tanuki: url }, 200);
+  const base = await startKame({ risu: url, tanuki: url }, 200);
   const t = Date.now();
-  expect(await (await fetch(`${base}/api/ecosystem-status`)).json()).toEqual({ risu: 'down', kame: 'down', tanuki: 'down' });
+  expect(await (await fetch(`${base}/api/ecosystem-status`)).json()).toEqual({ risu: 'down', tanuki: 'down' });
   expect(Date.now() - t).toBeLessThan(1500);
 });
 
-test('sibling URLs come from env with hana-server defaults', () => {
-  expect(ecosystemUrlsFromEnv({})).toEqual({
-    risu: 'http://risu.hana-server',
-    kame: 'http://kame.hana-server',
-    tanuki: 'http://tanuki.hana-server',
+test('sibling probe URLs default to hana local addresses and come from env', () => {
+  expect(ecosystemUrlsFromEnv({})).toEqual({ risu: 'http://127.0.0.1:8788', tanuki: 'http://127.0.0.1:8790' });
+  expect(ecosystemUrlsFromEnv({ ECOSYSTEM_RISU_URL: 'http://localhost:1/', ECOSYSTEM_TANUKI_URL: 'http://localhost:2' })).toEqual({
+    risu: 'http://localhost:1',
+    tanuki: 'http://localhost:2',
   });
-  expect(ecosystemUrlsFromEnv({ ECOSYSTEM_RISU_URL: 'http://127.0.0.1:8788/', ECOSYSTEM_TANUKI_URL: 'http://127.0.0.1:8790' })).toEqual({
-    risu: 'http://127.0.0.1:8788',
-    kame: 'http://kame.hana-server',
-    tanuki: 'http://127.0.0.1:8790',
-  });
+});
+
+test('the status body has only the two siblings, never kame', async () => {
+  const up = await stub(200);
+  const base = await startKame({ risu: up, tanuki: up });
+  expect(Object.keys(await (await fetch(`${base}/api/ecosystem-status`)).json()).sort()).toEqual(['risu', 'tanuki']);
 });

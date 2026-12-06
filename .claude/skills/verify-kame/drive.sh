@@ -91,12 +91,12 @@ node "$(dirname "$0")/ui-compare.mjs" "$CHROME" "http://localhost:$port" "$tmp/m
 node "$(dirname "$0")/ui-recycling.mjs" "$CHROME" "http://localhost:$port" "$tmp/model.mjs" "$tmp/chrome-rec"
 for f in Containerfile deploy/kame.container deploy/Caddyfile.snippet scripts/deploy-hana.sh docs/hana-server.md; do test -f "$f" || { echo "missing deploy artefact $f"; exit 1; }; done
 grep -q 'Volume=.*:/data' deploy/kame.container && grep -q 'KAME_DB=/data/' deploy/kame.container || { echo "quadlet must mount a volume for the sqlite path"; exit 1; }
-grep -q 'reverse_proxy 127.0.0.1:8790' deploy/Caddyfile.snippet || { echo "Caddy block missing"; exit 1; }
+grep -q 'reverse_proxy 127.0.0.1:8791' deploy/Caddyfile.snippet || { echo "Caddy block missing"; exit 1; }
 img="kame-verify-$$"
 docker build -f Containerfile -t "$img" . >"$tmp/docker-build.log" 2>&1 || { tail -30 "$tmp/docker-build.log"; exit 1; }
 cport=$(node -e 'const s=require("net").createServer().listen(0,()=>{console.log(s.address().port);s.close()})')
 mkdir -p "$tmp/cdata" && chmod 777 "$tmp/cdata"
-cid=$(docker run -d --rm -p "$cport:8790" -v "$tmp/cdata:/data" "$img")
+cid=$(docker run -d --rm -p "$cport:8791" -v "$tmp/cdata:/data" "$img")
 trap 'docker rm -f "$cid" >/dev/null 2>&1 || true; docker rmi -f "$img" >/dev/null 2>&1 || true; cleanup' EXIT
 for _ in $(seq 1 50); do curl -fs "http://localhost:$cport/api/health" >/dev/null 2>&1 && break; sleep 0.2; done
 [ "$(curl -fsS "http://localhost:$cport/api/health")" = '{"status":"ok","db":"ok"}' ] || { echo "container health differs"; exit 1; }

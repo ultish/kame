@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 
 export type AppName = 'risu' | 'tanuki' | 'kame';
 export type DotStatus = 'up' | 'down' | 'unknown';
-export type EcosystemStatus = Record<AppName, 'up' | 'down'>;
+export type Sibling = Exclude<AppName, 'kame'>;
+export type EcosystemStatus = Record<Sibling, 'up' | 'down'>;
 
 const LINKS: Array<{ app: AppName; href: string }> = [
   { app: 'risu', href: 'http://risu.hana-server' },
@@ -37,10 +38,19 @@ export function NavBar({ status }: { status: EcosystemStatus | null }) {
       <span className="ecosystem-brand">hana</span>
       <ul>
         {LINKS.map(({ app, href }) => {
+          if (app === 'kame') {
+            return (
+              <li key={app}>
+                <a href={href} aria-current="page" className="ecosystem-self">
+                  {app}
+                </a>
+              </li>
+            );
+          }
           const s: DotStatus = status?.[app] ?? 'unknown';
           return (
             <li key={app}>
-              <a href={href} aria-current={app === 'kame' ? 'page' : undefined}>
+              <a href={href}>
                 <span className="dot" data-app={app} data-status={s} role="img" aria-label={`${app} ${s}`} />
                 {app}
               </a>

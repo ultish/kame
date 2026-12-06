@@ -48,6 +48,10 @@ body {
   text-decoration: none;
 }
 .ecosystem-nav a[aria-current="page"] { font-weight: 600; }
+.ecosystem-nav a.ecosystem-self {
+  background: color-mix(in oklch, var(--accent) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--accent) 45%, transparent);
+}
 .ecosystem-nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ecosystem-nav a:active { background: var(--grid); }
 @media (hover: hover) and (pointer: fine) {

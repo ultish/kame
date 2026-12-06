@@ -1,17 +1,16 @@
-export const APPS = ['risu', 'tanuki', 'kame'] as const;
+export const APPS = ['risu', 'tanuki'] as const;
 export type App = (typeof APPS)[number];
 export type EcosystemUrls = Record<App, string>;
 export type EcosystemStatus = Record<App, 'up' | 'down'>;
 
 const DEFAULTS: EcosystemUrls = {
-  risu: 'http://risu.hana-server',
-  tanuki: 'http://tanuki.hana-server',
-  kame: 'http://kame.hana-server',
+  risu: 'http://127.0.0.1:8788',
+  tanuki: 'http://127.0.0.1:8790',
 };
 
 export function ecosystemUrlsFromEnv(env: Record<string, string | undefined>): EcosystemUrls {
   const pick = (app: App) => (env[`ECOSYSTEM_${app.toUpperCase()}_URL`]?.trim() || DEFAULTS[app]).replace(/\/+$/, '');
-  return { risu: pick('risu'), kame: pick('kame'), tanuki: pick('tanuki') };
+  return { risu: pick('risu'), tanuki: pick('tanuki') };
 }
 
 async function probe(baseUrl: string, timeoutMs: number): Promise<'up' | 'down'> {
