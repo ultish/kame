@@ -2,7 +2,7 @@ import { createServer as createHttpServer } from 'node:http';
 import { mkdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { dirname, extname, join, normalize } from 'node:path';
 import Database from 'better-sqlite3';
-import { ecosystemStatus, ecosystemUrlsFromEnv, type EcosystemUrls } from './ecosystem';
+import { ecosystemStatus, ecosystemUrlsFromEnv, tanukiUrlFromEnv, type EcosystemUrls } from './ecosystem';
 import { createTanukiAdapter, type TanukiAdapter } from './tanuki';
 
 const FREQUENCIES = ['weekly', 'fortnightly', 'monthly'];
@@ -58,7 +58,7 @@ const TYPES: Record<string, string> = {
   '.json': 'application/json',
 };
 
-export function createServer({ dbPath, clientDir, ecosystem = ecosystemUrlsFromEnv(process.env), ecosystemTimeoutMs = 1500, tanuki = createTanukiAdapter({ baseUrl: process.env.TANUKI_URL, token: process.env.TANUKI_API_TOKEN }) }: ServerOptions) {
+export function createServer({ dbPath, clientDir, ecosystem = ecosystemUrlsFromEnv(process.env), ecosystemTimeoutMs = 1500, tanuki = createTanukiAdapter({ baseUrl: tanukiUrlFromEnv(process.env), token: process.env.TANUKI_API_TOKEN }) }: ServerOptions) {
   mkdirSync(dirname(dbPath), { recursive: true });
   const db = new Database(dbPath);
   db.pragma('journal_mode = WAL');

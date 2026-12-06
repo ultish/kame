@@ -10,7 +10,11 @@ Environment=KAME_DB=/data/kame.db
 Environment=PORT=8791
 Environment=HOST=0.0.0.0
 Environment=ECOSYSTEM_RISU_URL=http://127.0.0.1:8788
-Environment=ECOSYSTEM_TANUKI_URL=http://127.0.0.1:8790
+# One tanuki setting: feeds both Import from tanuki and the nav status dot.
+Environment=TANUKI_URL=http://127.0.0.1:8790
+# tanuki's hana deploy sets no TANUKI_API_TOKEN, so none is needed. If it ever does,
+# put TANUKI_API_TOKEN=... in ~/kame-data/tanuki.env on hana (never in git) and uncomment:
+# EnvironmentFile=%h/kame-data/tanuki.env
 Environment=NODE_ENV=production
 
 [Service]
