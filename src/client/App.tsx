@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { EcosystemBar } from './NavBar';
 import { Chart } from './Chart';
 import { Compare } from './Compare';
@@ -9,13 +9,16 @@ import { SplitChart } from './SplitChart';
 import { paymentSplit, sensitivityGrid } from './charts';
 import { buildView, DEFAULT_INPUTS, DEFAULT_RECYCLING, type FormInputs, type RecyclingParams } from './model';
 import { recyclingFromStrategy, type TanukiImport } from './tanukiImport';
+import { clearWorkingState, DEFAULT_WORKING_STATE, saveWorkingState, type PickedStrategy, type WorkingState } from './workingState';
 import type { Frequency } from '../engine';
 
 const FREQUENCIES: Frequency[] = ['weekly', 'fortnightly', 'monthly'];
 const NUMERIC = ['principal', 'ratePct', 'termYears', 'offsetStart', 'offsetContribution'] as const;
 
-function initialInputs(): FormInputs {
-  const next = { ...DEFAULT_INPUTS };
+const AUTOSAVE_DELAY_MS = 500;
+
+function initialInputs(base: FormInputs): FormInputs {
+  const next = { ...base };
   if (typeof window === 'undefined') return next;
   const q = new URLSearchParams(window.location.search);
   for (const k of NUMERIC) {
@@ -184,23 +187,68 @@ function ComparePanel({ saved }: { saved: Scenario[] }) {
   );
 }
 
-export function App() {
-  const [inputs, setInputs] = useState(initialInputs);
+export function App({ initialState = null }: { initialState?: WorkingState | null }) {
+  const start = initialState ?? DEFAULT_WORKING_STATE;
+  const [inputs, setInputs] = useState(() => initialInputs(start.inputs));
   const [saved, setSaved] = useState<Scenario[]>([]);
-  const [recycleOn, setRecycleOn] = useState(false);
-  const [recycle, setRecycle] = useState<RecyclingParams>(DEFAULT_RECYCLING);
+  const [recycleOn, setRecycleOn] = useState(start.recycling.on);
+  const [recycle, setRecycle] = useState<RecyclingParams>(() => ({
+    amountPerPeriod: start.recycling.amountPerPeriod,
+    investmentReturn: start.recycling.investmentReturn,
+    taxRate: start.recycling.taxRate,
+  }));
+  const [picked, setPicked] = useState<PickedStrategy | null>(start.strategy);
   const setR = (k: keyof RecyclingParams, v: number) => setRecycle((r) => ({ ...r, [k]: v }));
   const set = <K extends keyof FormInputs>(k: K, v: FormInputs[K]) => setInputs((s) => ({ ...s, [k]: v }));
 
   const [strategies, setStrategies] = useState<TanukiData['strategies']>([]);
+  const snapshot = (over: Partial<WorkingState> = {}): WorkingState => ({
+    inputs,
+    recycling: { on: recycleOn, ...recycle },
+    strategy: picked,
+    ...over,
+  });
+  const lastSaved = useRef(JSON.stringify(snapshot()));
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const saveNow = (state: WorkingState) => {
+    clearTimeout(timer.current);
+    const key = JSON.stringify(state);
+    if (key === lastSaved.current) return;
+    lastSaved.current = key;
+    void saveWorkingState(state).then((ok) => {
+      if (!ok && lastSaved.current === key) lastSaved.current = '';
+    });
+  };
+  const current = JSON.stringify(snapshot());
+  useEffect(() => {
+    if (current === lastSaved.current) return;
+    timer.current = setTimeout(() => saveNow(JSON.parse(current)), AUTOSAVE_DELAY_MS);
+    return () => clearTimeout(timer.current);
+  }, [current]);
+
   const importTanuki = (d: TanukiData) => {
     setInputs(d.inputs);
     setStrategies(d.strategies);
+    setPicked(null);
+    saveNow(snapshot({ inputs: d.inputs, strategy: null }));
   };
   const pickStrategy = (id: string) => {
     const s = strategies.find((x) => x.id === id);
     const next = s && recyclingFromStrategy(s, inputs.frequency, recycle);
-    if (next) setRecycle(next);
+    if (!s || !next) return;
+    setRecycle(next);
+    setPicked({ id: s.id, label: s.label });
+    saveNow(snapshot({ recycling: { on: recycleOn, ...next }, strategy: { id: s.id, label: s.label } }));
+  };
+  const reset = () => {
+    clearTimeout(timer.current);
+    lastSaved.current = JSON.stringify(DEFAULT_WORKING_STATE);
+    setInputs(DEFAULT_INPUTS);
+    setRecycleOn(false);
+    setRecycle(DEFAULT_RECYCLING);
+    setPicked(null);
+    setStrategies([]);
+    void clearWorkingState();
   };
 
   const valid =
@@ -264,6 +312,10 @@ export function App() {
           </>
         )}
       </fieldset>
+      <div className="working-state">
+        {picked && <p data-picked-strategy>Strategy: {picked.label}</p>}
+        <button type="button" data-working-state="reset" onClick={reset}>Reset to defaults</button>
+      </div>
       <Scenarios inputs={inputs} onLoad={setInputs} saved={saved} setSaved={setSaved} />
       <ComparePanel saved={saved} />
       {view ? (

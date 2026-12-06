@@ -42,6 +42,39 @@ function parseScenarioBody(raw: string): { name: string; inputs: Record<string, 
   return { name: name.trim(), inputs: clean };
 }
 
+const RECYCLING_NUMERIC = ['amountPerPeriod', 'investmentReturn', 'taxRate'] as const;
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+function parseWorkingState(raw: string): Record<string, unknown> | null {
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (typeof body !== 'object' || body === null) return null;
+  const { inputs, recycling, strategy } = body as Record<string, unknown>;
+  if (typeof inputs !== 'object' || inputs === null) return null;
+  const i = inputs as Record<string, unknown>;
+  for (const k of NUMERIC) if (!isNum(i[k])) return null;
+  if (!FREQUENCIES.includes(i.frequency as string)) return null;
+  if (typeof recycling !== 'object' || recycling === null) return null;
+  const r = recycling as Record<string, unknown>;
+  if (typeof r.on !== 'boolean') return null;
+  for (const k of RECYCLING_NUMERIC) if (!isNum(r[k])) return null;
+  let picked: { id: string; label: string } | null = null;
+  if (strategy !== null && strategy !== undefined) {
+    const s = strategy as Record<string, unknown>;
+    if (typeof s !== 'object' || typeof s.id !== 'string' || typeof s.label !== 'string') return null;
+    picked = { id: s.id, label: s.label };
+  }
+  return {
+    inputs: { ...Object.fromEntries(NUMERIC.map((k) => [k, i[k]])), frequency: i.frequency },
+    recycling: { on: r.on, ...Object.fromEntries(RECYCLING_NUMERIC.map((k) => [k, r[k]])) },
+    strategy: picked,
+  };
+}
+
 export interface ServerOptions {
   dbPath: string;
   clientDir: string;
@@ -67,6 +100,11 @@ export function createServer({ dbPath, clientDir, ecosystem = ecosystemUrlsFromE
     name text not null,
     inputs text not null,
     created_at text not null,
+    updated_at text not null
+  )`);
+  db.exec(`create table if not exists working_state (
+    id integer primary key check (id = 1),
+    state text not null,
     updated_at text not null
   )`);
   const getRow = db.prepare('select * from scenarios where id = ?');
@@ -121,6 +159,31 @@ export function createServer({ dbPath, clientDir, ecosystem = ecosystemUrlsFromE
       if (path.endsWith('status')) return json(200, await tanuki.status());
       const result = await tanuki.importData();
       return json(result.available ? 200 : 503, result);
+    }
+    if (path === '/api/working-state') {
+      let raw = '';
+      req.on('data', (c) => (raw += c));
+      req.on('end', () => {
+        if (req.method === 'GET') {
+          const row = db.prepare('select state from working_state where id = 1').get() as { state: string } | undefined;
+          return row ? json(200, JSON.parse(row.state)) : json(404, { error: 'not found' });
+        }
+        if (req.method === 'PUT') {
+          const body = parseWorkingState(raw);
+          if (!body) return json(400, { error: 'invalid working state' });
+          db.prepare(
+            'insert into working_state (id, state, updated_at) values (1, ?, ?) on conflict(id) do update set state = excluded.state, updated_at = excluded.updated_at',
+          ).run(JSON.stringify(body), new Date().toISOString());
+          return json(200, body);
+        }
+        if (req.method === 'DELETE') {
+          db.prepare('delete from working_state where id = 1').run();
+          res.writeHead(204);
+          return res.end();
+        }
+        json(405, { error: 'method not allowed' });
+      });
+      return;
     }
     const m = path.match(/^\/api\/scenarios(?:\/(\d+))?$/);
     if (m) {

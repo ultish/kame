@@ -141,3 +141,71 @@ describe('scenarios api', () => {
     expect(await (await fetch(`${base}/api/scenarios`)).json()).toEqual([]);
   });
 });
+
+describe('working state', () => {
+  const state = {
+    inputs: { principal: 650000, ratePct: 5.5, termYears: 25, frequency: 'weekly', offsetStart: 20000, offsetContribution: 150 },
+    recycling: { on: true, amountPerPeriod: 2500, investmentReturn: 8, taxRate: 30 },
+    strategy: { id: 'abc', label: 'Recycle 60k' },
+  };
+  const put = (base: string, body: unknown) =>
+    fetch(`${base}/api/working-state`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+  test('GET is 404 when nothing is stored', async () => {
+    const { base } = await start();
+    expect((await fetch(`${base}/api/working-state`)).status).toBe(404);
+  });
+
+  test('PUT then GET round-trips inputs, recycling and strategy, and a later PUT replaces it', async () => {
+    const { base } = await start();
+    expect((await put(base, state)).status).toBe(200);
+    const got = await fetch(`${base}/api/working-state`);
+    expect(got.status).toBe(200);
+    expect(await got.json()).toEqual(state);
+    const next = { ...state, strategy: null, recycling: { ...state.recycling, on: false } };
+    await put(base, next);
+    expect(await (await fetch(`${base}/api/working-state`)).json()).toEqual(next);
+  });
+
+  test('state survives a server restart', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kame-ws-'));
+    cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+    const run = async (fn: (base: string) => Promise<void>) => {
+      const { server, close } = createServer({ dbPath: join(dir, 'kame.db'), clientDir: dir });
+      await new Promise<void>((r) => server.listen(0, r));
+      try {
+        await fn(`http://localhost:${(server.address() as AddressInfo).port}`);
+      } finally {
+        close();
+      }
+    };
+    await run(async (base) => void (await put(base, state)));
+    await run(async (base) => expect(await (await fetch(`${base}/api/working-state`)).json()).toEqual(state));
+  });
+
+  test('DELETE clears it and leaves named scenarios alone', async () => {
+    const { base } = await start();
+    const sc = await fetch(`${base}/api/scenarios`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'keep', inputs: state.inputs }),
+    });
+    expect(sc.status).toBe(201);
+    await put(base, state);
+    expect((await fetch(`${base}/api/working-state`, { method: 'DELETE' })).status).toBe(204);
+    expect((await fetch(`${base}/api/working-state`)).status).toBe(404);
+    const list = (await (await fetch(`${base}/api/scenarios`)).json()) as Array<{ name: string }>;
+    expect(list.map((s) => s.name)).toEqual(['keep']);
+    expect((await fetch(`${base}/api/working-state`, { method: 'DELETE' })).status).toBe(204);
+  });
+
+  test('PUT leaves scenarios out of it and rejects malformed bodies', async () => {
+    const { base } = await start();
+    await put(base, state);
+    expect(await (await fetch(`${base}/api/scenarios`)).json()).toEqual([]);
+    for (const bad of [{}, { ...state, inputs: { ...state.inputs, frequency: 'daily' } }, { ...state, recycling: { on: 'yes' } }, { ...state, strategy: { id: 3 } }]) {
+      expect((await put(base, bad)).status).toBe(400);
+    }
+    expect(await (await fetch(`${base}/api/working-state`)).json()).toEqual(state);
+  });
+});
