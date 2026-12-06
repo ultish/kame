@@ -36,10 +36,17 @@ const off = await snap();
 const plain = buildView(DEFAULT_INPUTS);
 if (off.mode !== 'plain' || off.payoff !== plain.cards.payoffDate || off.portfolio !== null) fail(`off state wrong: ${JSON.stringify(off)}`);
 
+const rcProbe = `JSON.stringify({ figs: [...document.querySelectorAll('[data-rc-chart]')].map((f) => f.dataset.rcChart), series: document.querySelectorAll('[data-rc-series]').length, interest: document.querySelector('[data-card=investment-interest]')?.textContent ?? null, net: document.querySelector('[data-card=net-position]')?.textContent ?? null })`;
+const offRc = JSON.parse(await ev(rcProbe));
+if (offRc.figs.length || offRc.interest !== null || offRc.net !== null) fail(`recycling extras shown while off: ${JSON.stringify(offRc)}`);
 await ev(`document.querySelector('[data-recycling=toggle]').click()`);
 await until(`document.querySelector('figure.chart').dataset.chartMode === 'recycling'`, 'recycling mode');
 const on = await snap();
 const want = buildView(DEFAULT_INPUTS, DEFAULT_RECYCLING);
+const rc = () => ev(rcProbe).then(JSON.parse);
+const onRc = await rc();
+if (JSON.stringify(onRc.figs) !== '["balances","flows","net"]' || onRc.series !== 7) fail(`charts wrong: ${JSON.stringify(onRc)}`);
+if (onRc.interest !== want.recycling.investmentInterest || onRc.net !== want.recycling.netPosition) fail(`new cards ${JSON.stringify(onRc)} != ${JSON.stringify(want.recycling)}`);
 if (on.payoff !== want.cards.payoffDate || on.portfolio !== want.recycling.portfolioValue || on.refunds !== want.recycling.taxRefunds) fail(`on state ${JSON.stringify(on)} != engine ${JSON.stringify(want.cards)} ${JSON.stringify(want.recycling)}`);
 if (on.path === off.path || on.payoff === off.payoff) fail('hero chart did not change when toggled on');
 
@@ -47,5 +54,7 @@ await ev(`document.querySelector('[data-recycling=toggle]').click()`);
 await until(`document.querySelector('figure.chart').dataset.chartMode === 'plain'`, 'plain mode');
 const back = await snap();
 if (JSON.stringify(back) !== JSON.stringify(off)) fail('toggling off did not restore the original chart');
+const offAgain = JSON.parse(await ev(rcProbe));
+if (offAgain.figs.length) fail('recycling charts remained after toggling off');
 console.log('ui recycling ok', JSON.stringify({ off: off.payoff, on: on.payoff, portfolio: on.portfolio }));
 proc.kill(); ws.close(); process.exit(0);

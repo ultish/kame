@@ -1,4 +1,5 @@
 import { simulateLoan, type Frequency, type SimulationResult } from '../engine';
+import { recyclingSeries, type RecyclingSeries } from './recyclingModel';
 
 /** Form-level recycling parameters: return and tax rate are percentages. */
 export interface RecyclingParams {
@@ -48,10 +49,13 @@ export interface RecyclingCards {
   portfolioValue: string;
   investmentLoan: string;
   taxRefunds: string;
+  investmentInterest: string;
+  netPosition: string;
 }
 
 export interface View {
   recycling: RecyclingCards | null;
+  recyclingSeries: RecyclingSeries | null;
   result: SimulationResult;
   points: Point[];
   cards: Cards;
@@ -90,8 +94,10 @@ export function buildView(inputs: FormInputs, recycling: RecyclingParams | null 
   const s = result.summary;
   return {
     recycling: rs
-      ? { portfolioValue: formatMoney(rs.portfolioValue), investmentLoan: formatMoney(rs.investmentLoan), taxRefunds: formatMoney(rs.taxRefunds) }
+      ? { portfolioValue: formatMoney(rs.portfolioValue), investmentLoan: formatMoney(rs.investmentLoan), taxRefunds: formatMoney(rs.taxRefunds),
+          investmentInterest: formatMoney(rs.investmentInterest), netPosition: formatMoney(rs.portfolioValue - rs.investmentLoan + rs.taxRefunds) }
       : null,
+    recyclingSeries: rs ? recyclingSeries(result.withOffset, inputs.principal, START_DATE) : null,
     result,
     points,
     cards: {

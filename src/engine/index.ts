@@ -49,6 +49,8 @@ export interface RecyclingSummary {
   portfolioValue: number;
   /** Total tax refunds applied to the home loan. */
   taxRefunds: number;
+  /** Total interest capitalised onto the investment loan. */
+  investmentInterest: number;
 }
 
 export interface PeriodRow {
@@ -68,6 +70,12 @@ export interface PeriodRow {
   /** Only present when the recycling layer is on. */
   investmentLoan?: number;
   portfolio?: number;
+  /** Interest capitalised onto the investment loan in this cycle. */
+  investmentInterest?: number;
+  /** Amount moved from the home loan into the investment loan at this repayment. */
+  investmentDrawn?: number;
+  /** Cumulative tax refunds applied to the home loan up to this cycle. */
+  taxRefunds?: number;
 }
 
 export interface RunSummary {
@@ -211,6 +219,8 @@ function simulate(r: Resolved, useOffset: boolean): Run {
   let investAccrued = 0;
   let portfolio = 0;
   let taxRefunds = 0;
+  let cycleInvestInterest = 0;
+  let totalInvestInterest = 0;
 
   for (let day = r.startDay + 1; day - r.startDay <= maxDays; day++) {
     accrued += Math.max(0, balance - offset) * dailyRate;
@@ -228,6 +238,8 @@ function simulate(r: Resolved, useOffset: boolean): Run {
       if (rc) {
         const investCharge = Math.round(investAccrued);
         investLoan += investCharge;
+        cycleInvestInterest += investCharge;
+        totalInvestInterest += investCharge;
         investAccrued = 0;
         const refund = Math.min(balance, Math.round(investCharge * rc.taxRate));
         balance -= refund;
@@ -248,8 +260,9 @@ function simulate(r: Resolved, useOffset: boolean): Run {
       }
       balance -= payment;
       offset += contribution;
+      let moved = 0;
       if (rc) {
-        const moved = Math.min(rc.amountCents, balance);
+        moved = Math.min(rc.amountCents, balance);
         balance -= moved;
         investLoan += moved;
         portfolio += moved;
@@ -262,9 +275,14 @@ function simulate(r: Resolved, useOffset: boolean): Run {
         principalPaid: toDollars(payment - cycleInterest),
         balance: toDollars(balance),
         offsetBalance: toDollars(offset),
-        ...(rc && { investmentLoan: toDollars(investLoan), portfolio: toDollars(Math.round(portfolio)) }),
+        ...(rc && { investmentLoan: toDollars(investLoan), portfolio: toDollars(Math.round(portfolio)),
+          investmentInterest: toDollars(cycleInvestInterest),
+          investmentDrawn: toDollars(moved),
+          taxRefunds: toDollars(taxRefunds),
+        }),
       });
       cycleInterest = 0;
+      cycleInvestInterest = 0;
       if (balance === 0) {
         return {
           schedule,
@@ -277,6 +295,7 @@ function simulate(r: Resolved, useOffset: boolean): Run {
                 investmentLoan: toDollars(investLoan),
                 portfolioValue: toDollars(Math.round(portfolio)),
                 taxRefunds: toDollars(taxRefunds),
+                investmentInterest: toDollars(totalInvestInterest),
               },
             }),
           },

@@ -220,4 +220,23 @@ describe('debt recycling layer', () => {
     expect(() => simulateLoan({ ...loan, recycling: { ...recycling, taxRate: 1.2 } })).toThrow(RangeError);
     expect(() => simulateLoan({ ...loan, recycling: { ...recycling, amountPerPeriod: -1 } })).toThrow(RangeError);
   });
+
+  it('exposes per-period investment interest, drawdowns and cumulative refunds that sum to the summary', () => {
+    const run = simulateLoan({ ...loan, recycling }).withOffset;
+    const sum = (k: 'investmentInterest' | 'investmentDrawn') => run.schedule.reduce((a, r) => a + r[k]!, 0);
+    const last = run.schedule.at(-1)!;
+    expect(run.schedule[0]!.investmentDrawn).toBe(1_000);
+    expect(run.schedule[0]!.investmentInterest).toBe(0);
+    expect(run.schedule[1]!.investmentInterest).toBeGreaterThan(0);
+    expect(Math.round(sum('investmentInterest') * 100)).toBe(Math.round(run.summary.recycling!.investmentInterest * 100));
+    expect(Math.round((sum('investmentDrawn') + sum('investmentInterest')) * 100)).toBe(Math.round(last.investmentLoan! * 100));
+    expect(last.taxRefunds).toBe(run.summary.recycling!.taxRefunds);
+    expect(run.schedule.every((r, i, a) => i === 0 || r.taxRefunds! >= a[i - 1]!.taxRefunds!)).toBe(true);
+  });
+
+  it('adds no per-period recycling keys when off', () => {
+    const row = simulateLoan(loan).withOffset.schedule[0]!;
+    expect(Object.keys(row)).not.toContain('investmentInterest');
+    expect(Object.keys(row)).not.toContain('taxRefunds');
+  });
 });
