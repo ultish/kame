@@ -4,6 +4,7 @@ import { Chart } from './Chart';
 import { Compare } from './Compare';
 import { compareScenarios, type SavedScenario } from './compareModel';
 import { SensitivityChart } from './SensitivityChart';
+import { RecyclingCharts } from './RecyclingCharts';
 import { SplitChart } from './SplitChart';
 import { paymentSplit, sensitivityGrid } from './charts';
 import { buildView, DEFAULT_INPUTS, DEFAULT_RECYCLING, type FormInputs, type RecyclingParams } from './model';
@@ -292,10 +293,20 @@ export function App() {
                   <dt>Tax refunds</dt>
                   <dd data-card="tax-refunds">{view.recycling.taxRefunds}</dd>
                 </div>
+                <div className="card">
+                  <dt>Investment loan interest</dt>
+                  <dd data-card="investment-interest">{view.recycling.investmentInterest}</dd>
+                </div>
+                <div className="card">
+                  <dt>Net position at payoff</dt>
+                  <dd data-card="net-position">{view.recycling.netPosition}</dd>
+                  <small>portfolio − investment loan + tax refunds</small>
+                </div>
               </>
             )}
           </dl>
           <Chart points={view.points} recycling={recycleOn} />
+          {view.recyclingSeries && <RecyclingCharts series={view.recyclingSeries} />}
           <SplitChart split={split!} />
           {grid && <SensitivityChart grid={grid} />}
         </>

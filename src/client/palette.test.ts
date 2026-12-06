@@ -26,7 +26,7 @@ const schemes: Scheme[] = ['light', 'dark'];
 describe.each(schemes)('chart colours in %s scheme', (scheme) => {
   const surface = token('surface', scheme);
 
-  it.each(['series-with', 'series-without', 'principal', 'interest', 'cmp-0', 'cmp-1', 'cmp-2', 'cmp-3', 'cmp-4', 'cmp-5'])(
+  it.each(['series-with', 'series-without', 'principal', 'interest', 'cmp-0', 'cmp-1', 'cmp-2', 'cmp-3', 'cmp-4', 'cmp-5', 'rc-home', 'rc-loan', 'rc-portfolio'])(
     '%s has at least 3:1 contrast against the chart surface',
     (name) => {
       expect(contrast(token(name, scheme), surface)).toBeGreaterThanOrEqual(3);
