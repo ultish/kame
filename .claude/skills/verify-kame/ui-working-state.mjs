@@ -30,7 +30,7 @@ const until = async (expression, what) => {
 const stored = async () => { const r = await fetch(`${base}/api/working-state`, { headers: { connection: 'close' } }); return r.status === 200 ? r.json() : r.status; };
 const field = (name) => `document.querySelector('form [name=${name}]').value`;
 const typeInto = (name, v) => ev(`(()=>{const i=document.querySelector('form [name=${name}]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'${v}');i.dispatchEvent(new Event('input',{bubbles:true}))})()`);
-const load = async () => { await cdp('Page.navigate', { url: `${base}/` }); await until(`!!document.querySelector('form [name=principal]')`, 'form'); };
+const load = async () => { await cdp('Page.navigate', { url: `${base}/` }); await sleep(400); await until(`!!document.querySelector('form [name=principal]')`, 'form'); };
 
 if ((await stored()) !== 404) fail('working state should start empty (404)');
 await load();
@@ -45,10 +45,12 @@ if (s1.inputs?.principal !== 650000) fail(`debounced save missing: ${JSON.string
 await load();
 if ((await ev(field('principal'))) !== '650000') fail('reload lost the changed principal');
 
+await until(`!!document.querySelector('[data-tanuki="import"]')`, 'import control');
 await ev(`document.querySelector('[data-tanuki="import"]').click()`);
 await sleep(200);
 const s2 = await stored();
 if (s2.inputs?.principal !== 600000 || s2.inputs?.termYears !== 25) fail(`import was not saved immediately: ${JSON.stringify(s2)}`);
+await until(`!!document.querySelector('[data-tanuki-strategy="abc"] button')`, 'strategy list');
 await ev(`document.querySelector('[data-tanuki-strategy="abc"] button').click()`);
 await sleep(200);
 const s3 = await stored();
@@ -61,6 +63,7 @@ if (!(await ev(`document.querySelector('[data-recycling=toggle]').checked`))) fa
 if ((await ev(`document.querySelector('[data-recycling=amountPerPeriod]').value`)) !== '2500') fail('reload lost the recycling amount');
 if (!(await ev(`document.querySelector('[data-picked-strategy]')?.textContent.includes('Recycle 60k')`))) fail('reload lost the picked strategy');
 
+await until(`!!document.querySelector('[data-working-state="reset"]')`, 'reset button');
 await ev(`document.querySelector('[data-working-state="reset"]').click()`);
 await sleep(300);
 if ((await stored()) !== 404) fail('reset did not clear the stored state');
