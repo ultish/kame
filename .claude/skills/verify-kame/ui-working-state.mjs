@@ -39,7 +39,6 @@ if ((await ev(field('principal'))) !== '500000') fail('default principal is not 
 for (const v of ['6', '65', '650000']) { await typeInto('principal', v); await sleep(60); }
 await sleep(150);
 if ((await stored()) !== 404) fail('autosave fired on keystrokes instead of waiting for the debounce');
-await until(`true`, 'noop');
 await sleep(1200);
 const s1 = await stored();
 if (s1.inputs?.principal !== 650000) fail(`debounced save missing: ${JSON.stringify(s1)}`);
