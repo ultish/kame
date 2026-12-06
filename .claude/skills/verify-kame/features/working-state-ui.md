@@ -2,16 +2,16 @@
 
 ## Sub-features
 
-- The server keeps one working state in sqlite, separate from named scenarios: `GET /api/working-state` returns 404 `{"error":"not found"}` when none is stored, `PUT` stores `{inputs, recycling: {on, amountPerPeriod, investmentReturn, taxRate}, strategy: {id, label} | null}` and returns it (200), `DELETE` clears it (204) and leaves `/api/scenarios` untouched. Bad bodies return 400.
-- The page loads the saved state before first render (no flash of defaults) and falls back to the defaults on 404. An explicit `?principal=...` style query parameter still overrides the saved value.
+- The server keeps one working state in sqlite, separate from named scenarios: `GET /api/working-state` returns 404 `{"error":"not found"}` when none is stored, `PUT {version:1, state:{inputs, recycleOn, recycle, strategy}}` stores it (see `kame.md`), `DELETE` clears it (204) and leaves `/api/scenarios` untouched. Bad bodies return 400.
+- The page keeps `main` hidden (`data-restoring`) until the saved state has been fetched (no flash of defaults) and falls back to the defaults on 404. An explicit `?principal=...` style query parameter still overrides the saved value.
 - Changing a form field autosaves after a 500ms debounce, not per keystroke. Clicking `[data-tanuki="import"]` and picking a strategy (`Use recycling`) save at once.
-- After a reload the six inputs, `[data-recycling="toggle"]`, the recycling fields and the picked strategy (`[data-picked-strategy]`, shows its label) are restored.
+- After a reload the six inputs, `[data-recycling="toggle"]`, the recycling fields and the picked strategy (`[data-tanuki-picked]`, shows its label) are restored.
 - `[data-working-state="reset"]` ("Reset to defaults") restores the default inputs, turns recycling off, clears the picked strategy, and deletes the stored state; a reload shows defaults.
 
 ## Driving it
 
 ```sh
-bash .claude/skills/verify-kame/drive-working-state.sh
+bash .claude/skills/verify-kame/drive-working-state-ui.sh
 ```
 
 Needs Chrome (`CHROME` overrides). It builds, starts a stub tanuki and kame on free ports with a temp DB, and `ui-working-state.mjs` checks, exiting non-zero on any difference:

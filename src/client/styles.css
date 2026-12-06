@@ -266,9 +266,6 @@ input, select {
 }
 .scenarios .status { grid-column: 1 / -1; margin: 0; min-block-size: 1.5em; color: var(--text-2); font-size: 0.875rem; }
 
-.working-state { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; justify-content: space-between; }
-.working-state p { margin: 0; color: var(--text-2); font-size: 0.875rem; }
-.working-state button { margin-inline-start: auto; }
 
 button {
   font: inherit;
@@ -348,3 +345,7 @@ button:active { translate: 0 1px; }
 .rc-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .rc-key { stroke-width: 2; }
 .rc-dot { stroke: var(--surface); stroke-width: 2; }
+
+main[data-restoring] {
+  visibility: hidden;
+}

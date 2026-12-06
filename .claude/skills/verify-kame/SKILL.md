@@ -34,7 +34,7 @@ One scripted drive covers every acceptance step and exits non-zero on any differ
 bash .claude/skills/verify-kame/drive.sh
 ```
 
-It picks a free port and a temp dir, runs test, palette validation, build, start, curl and headless Chrome checks (needs Chrome, `CHROME` overrides the path), the scenarios, compare and recycling UI scripts and a docker image build, then stops what it started. The Tanuki adapter has its own drive, `drive-tanuki.sh` (run `npm run build` first). Proof files go to `$YAGURA_EVIDENCE` when set, otherwise the temp dir. Feature pages: `features/kame.md`.
+It picks a free port and a temp dir, runs test, palette validation, build, start, curl and headless Chrome checks (needs Chrome, `CHROME` overrides the path), the scenarios, compare and recycling UI scripts and a docker image build, then stops what it started. The Tanuki adapter has its own drive, `drive-tanuki.sh` (run `npm run build` first). Proof files go to `$YAGURA_EVIDENCE` when set, otherwise the temp dir. The working-state autosave has `drive-working-state.sh`. Feature pages: `features/kame.md`.
 
 ## Browser
 

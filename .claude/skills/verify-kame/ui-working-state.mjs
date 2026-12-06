@@ -41,7 +41,7 @@ await sleep(150);
 if ((await stored()) !== 404) fail('autosave fired on keystrokes instead of waiting for the debounce');
 await sleep(1200);
 const s1 = await stored();
-if (s1.inputs?.principal !== 650000) fail(`debounced save missing: ${JSON.stringify(s1)}`);
+if (s1.state?.inputs?.principal !== 650000) fail(`debounced save missing: ${JSON.stringify(s1)}`);
 await load();
 if ((await ev(field('principal'))) !== '650000') fail('reload lost the changed principal');
 
@@ -49,19 +49,19 @@ await until(`!!document.querySelector('[data-tanuki="import"]')`, 'import contro
 await ev(`document.querySelector('[data-tanuki="import"]').click()`);
 await sleep(200);
 const s2 = await stored();
-if (s2.inputs?.principal !== 600000 || s2.inputs?.termYears !== 25) fail(`import was not saved immediately: ${JSON.stringify(s2)}`);
+if (s2.state?.inputs?.principal !== 600000 || s2.state?.inputs?.termYears !== 25) fail(`import was not saved immediately: ${JSON.stringify(s2)}`);
 await until(`!!document.querySelector('[data-tanuki-strategy="abc"] button')`, 'strategy list');
 await ev(`document.querySelector('[data-tanuki-strategy="abc"] button').click()`);
 await sleep(200);
 const s3 = await stored();
-if (s3.strategy?.id !== 'abc') fail(`picked strategy was not saved immediately: ${JSON.stringify(s3)}`);
+if (s3.state?.strategy?.id !== 'abc') fail(`picked strategy was not saved immediately: ${JSON.stringify(s3)}`);
 await ev(`document.querySelector('[data-recycling=toggle]').click()`);
 await sleep(1200);
 await load();
 if ((await ev(field('principal'))) !== '600000' || (await ev(field('termYears'))) !== '25' || (await ev(field('offsetStart'))) !== '50000') fail('reload lost the imported values');
 if (!(await ev(`document.querySelector('[data-recycling=toggle]').checked`))) fail('reload lost the recycling toggle');
 if ((await ev(`document.querySelector('[data-recycling=amountPerPeriod]').value`)) !== '2500') fail('reload lost the recycling amount');
-if (!(await ev(`document.querySelector('[data-picked-strategy]')?.textContent.includes('Recycle 60k')`))) fail('reload lost the picked strategy');
+if (!(await ev(`document.querySelector('[data-tanuki-picked]')?.textContent.includes('Recycle 60k')`))) fail('reload lost the picked strategy');
 
 await until(`!!document.querySelector('[data-working-state="reset"]')`, 'reset button');
 await ev(`document.querySelector('[data-working-state="reset"]').click()`);
