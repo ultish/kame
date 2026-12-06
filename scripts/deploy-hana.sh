@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy kame to jimmy@hana-server: rsync, build on hana (amd64), install the Quadlet, start on :8790.
+# Deploy kame to jimmy@hana-server: rsync, build on hana (amd64), install the Quadlet, start on :8791.
 #   ./scripts/deploy-hana.sh [--dry-run]
 set -euo pipefail
 
@@ -7,7 +7,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 HOST="${DEPLOY_HOST:-jimmy@hana-server}"
 REMOTE_APP="${DEPLOY_REMOTE_APP:-kame}"
 REMOTE_DATA="${DEPLOY_REMOTE_DATA:-kame-data}"
-PORT="${DEPLOY_PORT:-8790}"
+PORT="${DEPLOY_PORT:-8791}"
 DRY_RUN=0
 [[ "${1:-}" == "--dry-run" ]] && DRY_RUN=1
 
