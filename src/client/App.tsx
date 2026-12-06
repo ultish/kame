@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { EcosystemBar } from './NavBar';
 import { Chart } from './Chart';
 import { Compare } from './Compare';
@@ -9,7 +9,10 @@ import { SplitChart } from './SplitChart';
 import { paymentSplit, sensitivityGrid } from './charts';
 import { buildView, DEFAULT_INPUTS, DEFAULT_RECYCLING, type FormInputs, type RecyclingParams } from './model';
 import { recyclingFromStrategy, type TanukiImport } from './tanukiImport';
+import { DEFAULT_WORKING_STATE, parseWorkingState, serializeWorkingState, type PickedStrategy, type WorkingState } from './workingState';
 import type { Frequency } from '../engine';
+
+const AUTOSAVE_MS = 400;
 
 const FREQUENCIES: Frequency[] = ['weekly', 'fortnightly', 'monthly'];
 const NUMERIC = ['principal', 'ratePct', 'termYears', 'offsetStart', 'offsetContribution'] as const;
@@ -193,14 +196,76 @@ export function App() {
   const set = <K extends keyof FormInputs>(k: K, v: FormInputs[K]) => setInputs((s) => ({ ...s, [k]: v }));
 
   const [strategies, setStrategies] = useState<TanukiData['strategies']>([]);
+  const [picked, setPicked] = useState<PickedStrategy | null>(null);
+  const [restored, setRestored] = useState(false);
+  const lastSaved = useRef<string | null>(serializeWorkingState(DEFAULT_WORKING_STATE));
+  const saveNow = useRef(false);
+  const generation = useRef(0);
+
+  const apply = (w: WorkingState) => {
+    setInputs(w.inputs);
+    setRecycleOn(w.recycleOn);
+    setRecycle(w.recycle);
+    setPicked(w.strategy);
+  };
+
+  useEffect(() => {
+    const hasQuery = new URLSearchParams(window.location.search).size > 0;
+    fetch('/api/working-state')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body) => {
+        const w = parseWorkingState(body);
+        if (w && !hasQuery) {
+          lastSaved.current = serializeWorkingState(w);
+          apply(w);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setRestored(true));
+  }, []);
+
+  useEffect(() => {
+    if (!restored) return;
+    const body = serializeWorkingState({ inputs, recycleOn, recycle, strategy: picked });
+    if (body === null || body === lastSaved.current) return;
+    const mine = ++generation.current;
+    const send = () => {
+      if (mine !== generation.current) return;
+      lastSaved.current = body;
+      void fetch('/api/working-state', { method: 'PUT', headers: { 'content-type': 'application/json' }, body }).catch(() => {
+        lastSaved.current = null;
+      });
+    };
+    if (saveNow.current) {
+      saveNow.current = false;
+      send();
+      return;
+    }
+    const t = setTimeout(send, AUTOSAVE_MS);
+    return () => clearTimeout(t);
+  }, [restored, inputs, recycleOn, recycle, picked]);
+
+  const resetToDefaults = async () => {
+    generation.current++;
+    const res = await fetch('/api/working-state', { method: 'DELETE' }).catch(() => null);
+    if (!res || !res.ok) return;
+    lastSaved.current = serializeWorkingState(DEFAULT_WORKING_STATE);
+    setStrategies([]);
+    apply(DEFAULT_WORKING_STATE);
+  };
+
   const importTanuki = (d: TanukiData) => {
+    saveNow.current = true;
     setInputs(d.inputs);
     setStrategies(d.strategies);
   };
   const pickStrategy = (id: string) => {
     const s = strategies.find((x) => x.id === id);
     const next = s && recyclingFromStrategy(s, inputs.frequency, recycle);
-    if (next) setRecycle(next);
+    if (s && next) {
+      setRecycle(next);
+      setPicked({ id: s.id, label: s.label });
+    }
   };
 
   const valid =
@@ -229,13 +294,14 @@ export function App() {
   return (
     <>
     <EcosystemBar />
-    <main>
+    <main data-restoring={restored ? undefined : ''}>
       <header className="brand">
         <img data-brand="turtle" src="/favicon.svg" alt="" width="44" height="44" />
         <h1>kame</h1>
       </header>
       <p className="lede">How much an offset account saves on a mortgage.</p>
       <TanukiPanel onImport={importTanuki} onPick={pickStrategy} />
+      {picked && <p className="picked-strategy" data-tanuki-picked={picked.id}>Using tanuki strategy: {picked.label}</p>}
       <form onSubmit={(e) => e.preventDefault()} aria-label="Loan and offset inputs">
         <Field label="Loan amount ($)" name="principal" value={inputs.principal} step={1000} onChange={(v) => set('principal', v)} />
         <Field label="Interest rate (% a year)" name="ratePct" value={inputs.ratePct} step={0.05} onChange={(v) => set('ratePct', v)} />
@@ -264,6 +330,7 @@ export function App() {
           </>
         )}
       </fieldset>
+      <button type="button" className="reset" data-working-state="reset" onClick={() => void resetToDefaults()}>Reset to defaults</button>
       <Scenarios inputs={inputs} onLoad={setInputs} saved={saved} setSaved={setSaved} />
       <ComparePanel saved={saved} />
       {view ? (

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, test } from 'vitest';
+import Database from 'better-sqlite3';
 import { createServer } from './app';
 
 const cleanups: Array<() => void> = [];
@@ -139,5 +140,74 @@ describe('scenarios api', () => {
     const raw = await fetch(`${base}/api/scenarios`, { method: 'POST', body: '{nope' });
     expect(raw.status).toBe(400);
     expect(await (await fetch(`${base}/api/scenarios`)).json()).toEqual([]);
+  });
+});
+
+describe('working state', () => {
+  const STATE = {
+    version: 1,
+    state: {
+      inputs: INPUTS,
+      recycleOn: true,
+      recycle: { amountPerPeriod: 250, investmentReturn: 8, taxRate: 45 },
+      strategy: { id: 'abc', label: 'Recycle 60k' },
+    },
+  };
+
+  test('GET is 404 until something is saved', async () => {
+    const { base } = await start();
+    expect((await send(base, 'GET', '/api/working-state')).status).toBe(404);
+  });
+
+  test('PUT stores one record, GET returns it, a second PUT replaces it', async () => {
+    const { base } = await start();
+    const put = await send(base, 'PUT', '/api/working-state', STATE);
+    expect(put.status).toBe(200);
+    const got = await (await send(base, 'GET', '/api/working-state')).json();
+    expect(got.version).toBe(1);
+    expect(got.state).toEqual(STATE.state);
+    const next = { ...STATE, state: { ...STATE.state, recycleOn: false } };
+    await send(base, 'PUT', '/api/working-state', next);
+    expect((await (await send(base, 'GET', '/api/working-state')).json()).state.recycleOn).toBe(false);
+  });
+
+  test('DELETE clears it and is idempotent', async () => {
+    const { base } = await start();
+    await send(base, 'PUT', '/api/working-state', STATE);
+    expect((await send(base, 'DELETE', '/api/working-state')).status).toBe(204);
+    expect((await send(base, 'GET', '/api/working-state')).status).toBe(404);
+    expect((await send(base, 'DELETE', '/api/working-state')).status).toBe(204);
+  });
+
+  test('PUT rejects a bad body and keeps the earlier record', async () => {
+    const { base } = await start();
+    await send(base, 'PUT', '/api/working-state', STATE);
+    for (const bad of [{ ...STATE, version: 2 }, { version: 1, state: { ...STATE.state, inputs: { ...INPUTS, principal: 'x' } } }, 'junk', { version: 1 }]) {
+      expect((await send(base, 'PUT', '/api/working-state', bad)).status).toBe(400);
+    }
+    expect((await (await send(base, 'GET', '/api/working-state')).json()).state.inputs.principal).toBe(650_000);
+  });
+
+  test('GET treats a corrupt or unknown-version stored row as missing', async () => {
+    const { base, dbPath } = await start();
+    await send(base, 'PUT', '/api/working-state', STATE);
+    const db = new Database(dbPath);
+    db.prepare('update working_state set state = ?').run('{not json');
+    expect((await send(base, 'GET', '/api/working-state')).status).toBe(404);
+    db.prepare('update working_state set state = ?, version = 0').run('{}');
+    expect((await send(base, 'GET', '/api/working-state')).status).toBe(404);
+    db.close();
+  });
+
+  test('lives in the same sqlite file as scenarios and leaves them alone', async () => {
+    const { base, dbPath } = await start();
+    await send(base, 'POST', '/api/scenarios', { name: 'keep', inputs: INPUTS });
+    await send(base, 'PUT', '/api/working-state', STATE);
+    await send(base, 'DELETE', '/api/working-state');
+    expect((await (await send(base, 'GET', '/api/scenarios')).json()).length).toBe(1);
+    const db = new Database(dbPath, { readonly: true });
+    const tables = (db.prepare("select name from sqlite_master where type='table'").all() as { name: string }[]).map((t) => t.name);
+    db.close();
+    expect(tables).toEqual(expect.arrayContaining(['scenarios', 'working_state']));
   });
 });

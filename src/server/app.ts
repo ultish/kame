@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { dirname, extname, join, normalize } from 'node:path';
 import Database from 'better-sqlite3';
 import { ecosystemStatus, ecosystemUrlsFromEnv, tanukiUrlFromEnv, type EcosystemUrls } from './ecosystem';
+import { parseWorkingState, WORKING_STATE_VERSION } from '../client/workingState';
 import { createTanukiAdapter, type TanukiAdapter } from './tanuki';
 
 const FREQUENCIES = ['weekly', 'fortnightly', 'monthly'];
@@ -69,6 +70,12 @@ export function createServer({ dbPath, clientDir, ecosystem = ecosystemUrlsFromE
     created_at text not null,
     updated_at text not null
   )`);
+  db.exec(`create table if not exists working_state (
+    id integer primary key check (id = 1),
+    version integer not null,
+    state text not null,
+    updated_at text not null
+  )`);
   const getRow = db.prepare('select * from scenarios where id = ?');
 
   function scenarios(method: string, id: number | null, raw: string, json: (s: number, b: unknown) => void, end: (s: number) => void) {
@@ -101,6 +108,41 @@ export function createServer({ dbPath, clientDir, ecosystem = ecosystemUrlsFromE
     return json(405, { error: 'method not allowed' });
   }
 
+  function workingState(method: string, raw: string, json: (s: number, b: unknown) => void, end: (s: number) => void) {
+    if (method === 'GET') {
+      const row = db.prepare('select version, state, updated_at from working_state where id = 1').get() as { version: number; state: string; updated_at: string } | undefined;
+      if (!row || row.version !== WORKING_STATE_VERSION) return json(404, { error: 'not found' });
+      let parsed: ReturnType<typeof parseWorkingState> = null;
+      try {
+        parsed = parseWorkingState({ version: row.version, state: JSON.parse(row.state) });
+      } catch {
+        parsed = null;
+      }
+      if (!parsed) return json(404, { error: 'not found' });
+      return json(200, { version: row.version, state: parsed, updatedAt: row.updated_at });
+    }
+    if (method === 'PUT') {
+      let body: unknown;
+      try {
+        body = JSON.parse(raw);
+      } catch {
+        return json(400, { error: 'invalid working state' });
+      }
+      const parsed = parseWorkingState(body);
+      if (!parsed) return json(400, { error: 'invalid working state' });
+      const now = new Date().toISOString();
+      db.prepare(
+        'insert into working_state (id, version, state, updated_at) values (1, ?, ?, ?) on conflict(id) do update set version = excluded.version, state = excluded.state, updated_at = excluded.updated_at',
+      ).run(WORKING_STATE_VERSION, JSON.stringify(parsed), now);
+      return json(200, { version: WORKING_STATE_VERSION, state: parsed, updatedAt: now });
+    }
+    if (method === 'DELETE') {
+      db.prepare('delete from working_state where id = 1').run();
+      return end(204);
+    }
+    return json(405, { error: 'method not allowed' });
+  }
+
   const server = createHttpServer(async (req, res) => {
     const path = new URL(req.url ?? '/', 'http://x').pathname;
     const json = (status: number, body: unknown) => {
@@ -121,6 +163,17 @@ export function createServer({ dbPath, clientDir, ecosystem = ecosystemUrlsFromE
       if (path.endsWith('status')) return json(200, await tanuki.status());
       const result = await tanuki.importData();
       return json(result.available ? 200 : 503, result);
+    }
+    if (path === '/api/working-state') {
+      let raw = '';
+      req.on('data', (c) => (raw += c));
+      req.on('end', () => {
+        workingState(req.method ?? 'GET', raw, json, (status) => {
+          res.writeHead(status);
+          res.end();
+        });
+      });
+      return;
     }
     const m = path.match(/^\/api\/scenarios(?:\/(\d+))?$/);
     if (m) {
