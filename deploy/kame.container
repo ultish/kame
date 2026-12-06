@@ -7,8 +7,10 @@ ContainerName=kame
 Network=host
 Volume=%h/kame-data:/data:Z
 Environment=KAME_DB=/data/kame.db
-Environment=PORT=8790
+Environment=PORT=8791
 Environment=HOST=0.0.0.0
+Environment=ECOSYSTEM_RISU_URL=http://127.0.0.1:8788
+Environment=ECOSYSTEM_TANUKI_URL=http://127.0.0.1:8790
 Environment=NODE_ENV=production
 
 [Service]

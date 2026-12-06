@@ -35,8 +35,10 @@ for (const width of [1100, 360]) {
   await until(`!!document.querySelector('figure.chart')`, 'hero chart');
   await until(`!document.querySelector('.ecosystem-nav [data-status="unknown"]')`, 'bar to leave unknown');
   const got = await ev(`JSON.stringify(Object.fromEntries([...document.querySelectorAll('.ecosystem-nav .dot')].map((d) => [d.dataset.app, d.dataset.status])))`).then(JSON.parse);
-  if (JSON.stringify(got) !== JSON.stringify(Object.fromEntries(Object.keys(expected).sort().map((k) => [k, expected[k]])))
-      && Object.keys(expected).some((k) => got[k] !== expected[k])) fail(`dots ${JSON.stringify(got)} != ${expectArg}`);
+  if (JSON.stringify(Object.keys(got).sort()) !== JSON.stringify(Object.keys(expected).sort()) || Object.keys(expected).some((k) => got[k] !== expected[k])) fail(`dots ${JSON.stringify(got)} != ${expectArg}`);
+  if (got.kame !== undefined) fail('kame must have no dot');
+  const self = await ev(`JSON.stringify([...document.querySelectorAll('.ecosystem-nav a[aria-current="page"]')].map((a) => [a.textContent, a.querySelector('.dot') === null, getComputedStyle(a).backgroundColor !== 'rgba(0, 0, 0, 0)']))`).then(JSON.parse);
+  if (JSON.stringify(self) !== JSON.stringify([['kame', true, true]])) fail(`kame link not a highlighted plain link: ${JSON.stringify(self)}`);
   const hrefs = await ev(`JSON.stringify([...document.querySelectorAll('.ecosystem-nav a')].map((a) => [a.textContent, a.getAttribute('href')]))`).then(JSON.parse);
   const want = [['risu', 'http://risu.hana-server'], ['tanuki', 'http://tanuki.hana-server'], ['kame', 'http://kame.hana-server']];
   if (JSON.stringify(hrefs) !== JSON.stringify(want)) fail(`links ${JSON.stringify(hrefs)}`);

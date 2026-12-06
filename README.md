@@ -14,4 +14,4 @@ Mortgage and offset account simulator web app
 
 ## Ecosystem bar
 
-The top bar links to risu, tanuki and kame and shows an up/down dot per app. `GET /api/ecosystem-status` probes each app's `/api/health` (1.5s timeout, read-only). Set `ECOSYSTEM_RISU_URL`, `ECOSYSTEM_TANUKI_URL` and `ECOSYSTEM_KAME_URL` to override the defaults `http://<app>.hana-server`. On hana use `http://127.0.0.1:<port>`.
+The top bar links to risu, tanuki and kame. risu and tanuki get an up/down dot; kame, the app you are on, is a highlighted plain link with no dot. `GET /api/ecosystem-status` probes each sibling's `/api/health` (1.5s timeout, read-only) and returns `{"risu":"up|down","tanuki":"up|down"}`. Links stay on `http://<app>.hana-server`. Probes default to hana's local addresses, `http://127.0.0.1:8788` (risu) and `http://127.0.0.1:8790` (tanuki), because the `*.hana-server` names do not resolve inside the container; override with `ECOSYSTEM_RISU_URL` and `ECOSYSTEM_TANUKI_URL`. kame itself listens on 8791 on hana (verified against the real deployment: 127.0.0.1:8788, :8790 and :8791 each answer `/api/health` 200).
