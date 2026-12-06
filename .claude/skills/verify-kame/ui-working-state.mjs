@@ -51,6 +51,8 @@ await sleep(200);
 const s2 = await stored();
 if (s2.state?.inputs?.principal !== 600000 || s2.state?.inputs?.termYears !== 25) fail(`import was not saved immediately: ${JSON.stringify(s2)}`);
 await until(`!!document.querySelector('[data-tanuki-strategy="abc"] button')`, 'strategy list');
+await sleep(800);
+if ((await stored()).state?.strategy) fail('strategy stored before it was picked');
 await ev(`document.querySelector('[data-tanuki-strategy="abc"] button').click()`);
 await sleep(200);
 const s3 = await stored();

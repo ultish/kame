@@ -266,7 +266,6 @@ input, select {
 }
 .scenarios .status { grid-column: 1 / -1; margin: 0; min-block-size: 1.5em; color: var(--text-2); font-size: 0.875rem; }
 
-
 button {
   font: inherit;
   color: var(--text);
