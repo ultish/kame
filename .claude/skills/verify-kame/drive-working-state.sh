@@ -20,5 +20,5 @@ sp=$(free); node "$tmp/stub.mjs" "$sp" & pids="$pids $!"
 p=$(free)
 TANUKI_URL="http://127.0.0.1:$sp" PORT=$p KAME_DB="$tmp/kame.db" node dist/server/index.js >"$tmp/kame.log" 2>&1 & pids="$pids $!"
 for _ in $(seq 1 50); do curl -fs "http://localhost:$p/api/health" >/dev/null 2>&1 && break; sleep 0.2; done
-node $here/ui-working-state.mjs "$CHROME" "http://localhost:$p" "$tmp/chrome"
+node $here/ui-working-state.mjs "$CHROME" "http://127.0.0.1:$p" "$tmp/chrome"
 echo "working-state ui drive OK"

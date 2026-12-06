@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 const [chrome, base, profile] = process.argv.slice(2);
 
 const port = 9950 + Math.floor(Math.random() * 150);
-const proc = spawn(chrome, ['--headless=new', '--disable-gpu', '--no-sandbox', `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, 'about:blank'], { stdio: 'ignore' });
+const proc = spawn(chrome, ['--headless=new', '--disable-gpu', '--no-sandbox', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fail = (m) => { console.error('FAIL:', m); proc.kill(); process.exit(1); };
 
@@ -27,7 +27,7 @@ const until = async (expression, what) => {
   for (let i = 0; i < 50; i++) { if (await ev(expression)) return; await sleep(100); }
   fail(`timed out waiting for ${what}`);
 };
-const stored = async () => { const r = await fetch(`${base}/api/working-state`); return r.status === 200 ? r.json() : r.status; };
+const stored = async () => { const r = await fetch(`${base}/api/working-state`, { headers: { connection: 'close' } }); return r.status === 200 ? r.json() : r.status; };
 const field = (name) => `document.querySelector('form [name=${name}]').value`;
 const typeInto = (name, v) => ev(`(()=>{const i=document.querySelector('form [name=${name}]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'${v}');i.dispatchEvent(new Event('input',{bubbles:true}))})()`);
 const load = async () => { await cdp('Page.navigate', { url: `${base}/` }); await until(`!!document.querySelector('form [name=principal]')`, 'form'); };
@@ -36,7 +36,7 @@ if ((await stored()) !== 404) fail('working state should start empty (404)');
 await load();
 if ((await ev(field('principal'))) !== '500000') fail('default principal is not 500000');
 
-for (const v of ['6', '65', '650000']) { await typeInto('principal', v); await sleep(60); }
+for (const v of ['610000', '630000', '650000']) { await typeInto('principal', v); await sleep(60); }
 await sleep(150);
 if ((await stored()) !== 404) fail('autosave fired on keystrokes instead of waiting for the debounce');
 await sleep(1200);
