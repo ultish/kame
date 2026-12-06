@@ -263,6 +263,7 @@ export function App() {
     const s = strategies.find((x) => x.id === id);
     const next = s && recyclingFromStrategy(s, inputs.frequency, recycle);
     if (s && next) {
+      saveNow.current = true;
       setRecycle(next);
       setPicked({ id: s.id, label: s.label });
     }
