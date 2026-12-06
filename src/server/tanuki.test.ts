@@ -174,3 +174,39 @@ test('GET /api/tanuki/import returns mapped data over HTTP', async () => {
   expect(body.inputs.principal).toBe(600000);
   expect(body.strategies).toHaveLength(1);
 });
+
+async function bootFromEnv(env: Record<string, string>) {
+  const keys = ['TANUKI_URL', 'TANUKI_API_TOKEN', 'ECOSYSTEM_TANUKI_URL', 'ECOSYSTEM_RISU_URL'];
+  const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  keys.forEach((k) => delete process.env[k]);
+  Object.assign(process.env, env);
+  const dir = mkdtempSync(join(tmpdir(), 'kame-tanuki-env-'));
+  mkdirSync(join(dir, 'client'));
+  const { server, close } = createServer({ dbPath: join(dir, 'kame.db'), clientDir: join(dir, 'client') });
+  keys.forEach((k) => (saved[k] === undefined ? delete process.env[k] : (process.env[k] = saved[k])));
+  await new Promise<void>((r) => server.listen(0, r));
+  stops.push(() => {
+    close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+}
+
+test.each([
+  ['TANUKI_URL alone', (u: string) => ({ TANUKI_URL: u })],
+  ['ECOSYSTEM_TANUKI_URL alone', (u: string) => ({ ECOSYSTEM_TANUKI_URL: u })],
+])('%s drives both the import and the nav status dot', async (_n, env) => {
+  const tanuki = await stub(ok);
+  const base = await bootFromEnv(env(tanuki));
+  expect(await (await fetch(`${base}/api/tanuki/status`)).json()).toEqual({ available: true });
+  const imp = await (await fetch(`${base}/api/tanuki/import`)).json();
+  expect(imp.available).toBe(true);
+  expect(imp.inputs.principal).toBe(FINANCES.loan.balance);
+  expect((await (await fetch(`${base}/api/ecosystem-status`)).json()).tanuki).toBe('up');
+});
+
+test('TANUKI_API_TOKEN from env is sent to tanuki', async () => {
+  const tanuki = await stub((u, auth) => (auth === 'Bearer s3cret' ? ok(u, auth) : { status: 401, body: {} }));
+  const base = await bootFromEnv({ TANUKI_URL: tanuki, TANUKI_API_TOKEN: 's3cret' });
+  expect((await (await fetch(`${base}/api/tanuki/import`)).json()).available).toBe(true);
+});

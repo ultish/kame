@@ -8,9 +8,20 @@ const DEFAULTS: EcosystemUrls = {
   tanuki: 'http://127.0.0.1:8790',
 };
 
-export function ecosystemUrlsFromEnv(env: Record<string, string | undefined>): EcosystemUrls {
-  const pick = (app: App) => (env[`ECOSYSTEM_${app.toUpperCase()}_URL`]?.trim() || DEFAULTS[app]).replace(/\/+$/, '');
-  return { risu: pick('risu'), tanuki: pick('tanuki') };
+type Env = Record<string, string | undefined>;
+
+// TANUKI_URL is the single tanuki setting; ECOSYSTEM_TANUKI_URL is an alias so
+// the import adapter and the nav status probe always agree.
+export function tanukiUrlFromEnv(env: Env): string | undefined {
+  return env.TANUKI_URL?.trim() || env.ECOSYSTEM_TANUKI_URL?.trim() || undefined;
+}
+
+export function ecosystemUrlsFromEnv(env: Env): EcosystemUrls {
+  const strip = (u: string) => u.replace(/\/+$/, '');
+  return {
+    risu: strip(env.ECOSYSTEM_RISU_URL?.trim() || DEFAULTS.risu),
+    tanuki: strip(tanukiUrlFromEnv(env) || DEFAULTS.tanuki),
+  };
 }
 
 async function probe(baseUrl: string, timeoutMs: number): Promise<'up' | 'down'> {
