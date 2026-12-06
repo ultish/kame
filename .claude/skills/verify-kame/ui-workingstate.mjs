@@ -47,7 +47,7 @@ for (const [k, v] of Object.entries(chosen)) await setField(k, v);
 await click('[data-recycling="toggle"]');
 await setField('amountPerPeriod', 300); await setField('investmentReturn', 8); await setField('taxRate', 45);
 const edited = await snap();
-await until(`fetch('/api/working-state').then((r) => r.ok)`, 'autosave after edits');
+await sleep(1000);
 await goto();
 same(await snap(), edited, 'edits after reload');
 const want = buildView({ ...DEFAULT_INPUTS, ...chosen }, { amountPerPeriod: 300, investmentReturn: 8, taxRate: 45 });
@@ -55,6 +55,7 @@ if ((await snap()).cards[1] !== want.cards.yearsSaved) fail('restored cards diff
 if ((await snap()).mode !== 'recycling') fail('recycling mode not restored');
 
 await click('[data-recycling="toggle"]');
+await sleep(1000);
 await goto();
 if ((await snap()).recycleOn !== false) fail('toggle off is not restored');
 
@@ -84,7 +85,7 @@ same((await snap()).fields, defaults.fields, 'unknown version shows defaults');
 if (errors.length) fail(`page errors: ${errors}`);
 
 await setField('principal', 910000);
-await until(`fetch('/api/working-state').then((r) => r.ok)`, 'autosave before reset');
+await sleep(1000);
 await click('[data-working-state="reset"]');
 await until(`document.querySelector('[name="principal"]').value === '500000'`, 'reset shows defaults');
 await sleep(1000);
