@@ -27,6 +27,7 @@ const until = async (expression, what) => {
   for (let i = 0; i < 50; i++) { if (await ev(expression)) return; await sleep(100); }
   fail(`timed out waiting for ${what}`);
 };
+await cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
 const stored = async () => { const r = await fetch(`${base}/api/working-state`, { headers: { connection: 'close' } }); return r.status === 200 ? r.json() : r.status; };
 const field = (name) => `document.querySelector('form [name=${name}]').value`;
 const typeInto = (name, v) => ev(`(()=>{const i=document.querySelector('form [name=${name}]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'${v}');i.dispatchEvent(new Event('input',{bubbles:true}))})()`);
@@ -74,5 +75,28 @@ await sleep(1000);
 await load();
 if ((await ev(field('principal'))) !== '500000' || (await ev(field('termYears'))) !== '30' || (await ev(`document.querySelector('[data-recycling=toggle]').checked`))) fail('reload after reset did not show defaults');
 if ((await stored()) !== 404) fail('reset state was re-saved');
+// Clearing a field: it stays empty while focused, charts and cards stay, nothing junk is stored; blur normalises.
+const fields = ['principal', 'ratePct', 'termYears', 'offsetStart', 'offsetContribution'];
+const settled = async () => { await sleep(1000); };
+for (const name of fields) {
+  const before = await ev(field(name));
+  await ev(`document.querySelector('form [name=${name}]').focus()`);
+  await typeInto(name, '');
+  await settled();
+  if ((await ev(field(name))) !== '') fail(`${name} snapped back while focused and empty`);
+  if (!(await ev(`!!document.querySelector('[data-card="payoff-date"]') && !!document.querySelector('svg') && !document.querySelector('[role=alert]')`))) fail(`${name}: cleared field broke the cards or chart`);
+  const mid = await stored();
+  if (mid !== 404 && mid.state && Object.values(mid.state.inputs).some((v) => v === '' || (typeof v === 'number' && !Number.isFinite(v)))) fail(`${name}: junk persisted ${JSON.stringify(mid)}`);
+  await typeInto(name, '7');
+  await ev(`document.querySelector('form [name=${name}]').blur()`);
+  await sleep(100);
+  if ((await ev(field(name))) !== '7') fail(`${name}: typed number after clearing was not kept`);
+  await typeInto(name, before);
+}
+await ev(`document.querySelector('form [name=offsetContribution]').focus()`);
+await typeInto('offsetContribution', '');
+await ev(`document.querySelector('form [name=offsetContribution]').blur()`);
+await sleep(100);
+if ((await ev(field('offsetContribution'))) === '') fail('blurring an empty field left it empty');
 console.log('ui working-state ok');
 proc.kill(); ws.close(); process.exit(0);
