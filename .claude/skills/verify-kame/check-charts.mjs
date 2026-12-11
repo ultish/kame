@@ -1,12 +1,13 @@
 import fs from 'node:fs';
 
 const [tmp, file, overrides] = process.argv.slice(2);
-const { buildView, DEFAULT_INPUTS } = await import(`${tmp}/model.mjs`);
+const { todayLocal, buildView, DEFAULT_INPUTS } = await import(`${tmp}/model.mjs`);
+const TODAY = todayLocal();
 const { paymentSplit, sensitivityGrid } = await import(`${tmp}/charts.mjs`);
 
 const html = fs.readFileSync(file, 'utf8');
 const inp = { ...DEFAULT_INPUTS, ...JSON.parse(overrides) };
-const v = buildView(inp);
+const v = buildView(inp, null, TODAY);
 const sp = paymentSplit(v.result);
 const fail = (m) => {
   console.error(`${file}: ${m}`);
@@ -28,7 +29,7 @@ for (const [run, key, engineInterest] of runs) {
   if (bars !== sp[key].length) fail(`${run} interest bars ${bars} != ${sp[key].length}`);
 }
 
-const g = sensitivityGrid(inp);
+const g = sensitivityGrid(inp, TODAY);
 const cells = [...html.matchAll(/data-sens-cell="" data-balance="([^"]*)" data-contribution="([^"]*)" data-payoff="([^"]*)"/g)];
 if (cells.length !== g.cells.length) fail(`sensitivity cells ${cells.length} != ${g.cells.length}`);
 for (const c of g.cells) {

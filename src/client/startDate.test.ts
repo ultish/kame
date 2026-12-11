@@ -44,3 +44,10 @@ describe('start date injection', () => {
     expect(row!.points[0]).toMatchObject({ date: '2030-06-15', balance: 500_000 });
   });
 });
+
+describe('start date validation', () => {
+  it('rejects a start date that is not a real YYYY-MM-DD day', () => {
+    expect(() => buildView(DEFAULT_INPUTS, null, '2026-02-30')).toThrow(RangeError);
+    expect(() => buildView(DEFAULT_INPUTS, null, 'today')).toThrow(RangeError);
+  });
+});

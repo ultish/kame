@@ -1,7 +1,8 @@
 // usage: node ui-tanuki.mjs <chrome> <base-url> <model.mjs> <profile-dir> <up|down>
 import { spawn } from 'node:child_process';
 const [chrome, base, modelPath, profile, mode] = process.argv.slice(2);
-const { buildView, DEFAULT_INPUTS, DEFAULT_RECYCLING } = await import(modelPath);
+const { todayLocal, buildView, DEFAULT_INPUTS, DEFAULT_RECYCLING } = await import(modelPath);
+const TODAY = todayLocal();
 
 const port = 9950 + Math.floor(Math.random() * 150);
 const proc = spawn(chrome, ['--headless=new', '--disable-gpu', '--no-sandbox', `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, 'about:blank'], { stdio: 'ignore' });
@@ -40,7 +41,7 @@ if (mode === 'down') {
   if (await ev(`!!document.querySelector('[role=alert]') || /error|fail/i.test(document.querySelector('[data-tanuki-panel]')?.textContent ?? '')`)) fail('error shown while tanuki is down');
   await ev(`(()=>{const i=document.querySelector('form [name=principal]');const s=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set;s.call(i,'300000');i.dispatchEvent(new Event('input',{bubbles:true}))})()`);
   await sleep(300);
-  const want = buildView({ ...DEFAULT_INPUTS, principal: 300000 }).cards;
+  const want = buildView({ ...DEFAULT_INPUTS, principal: 300000 }, null, TODAY).cards;
   const got = await ev(`document.querySelector('[data-card=payoff-date]').textContent`);
   if (got !== want.payoffDate) fail(`manual entry broken: ${got} != ${want.payoffDate}`);
   console.log('ui tanuki down ok');
@@ -53,7 +54,7 @@ await until(`document.querySelector('form [name=principal]').value === '600000'`
 const f = await fields();
 const imported = { principal: 600000, ratePct: 6, termYears: 25, frequency: 'monthly', offsetStart: 50000, offsetContribution: 0 };
 if (JSON.stringify(f) !== JSON.stringify(imported)) fail(`fields ${JSON.stringify(f)} != ${JSON.stringify(imported)}`);
-const want = buildView(imported).cards;
+const want = buildView(imported, null, TODAY).cards;
 const cards = await ev(`JSON.stringify({p:document.querySelector('[data-card=payoff-date]').textContent,y:document.querySelector('[data-card=years-saved]').textContent,i:document.querySelector('[data-card=interest-saved]').textContent})`).then(JSON.parse);
 if (cards.p !== want.payoffDate || cards.y !== want.yearsSaved || cards.i !== want.interestSaved) fail(`cards ${JSON.stringify(cards)} != ${JSON.stringify(want)}`);
 const wantPath = await ev(`document.querySelector('[data-series=with-offset]').getAttribute('d')`);
@@ -71,7 +72,7 @@ await until(`!!document.querySelector('[data-recycling=amountPerPeriod]')`, 'rec
 const amt = await ev(`+document.querySelector('[data-recycling=amountPerPeriod]').value`);
 if (amt !== 2500) fail(`amountPerPeriod ${amt} != 2500`);
 const rcInputs = { ...imported };
-const rcWant = buildView(rcInputs, { ...DEFAULT_RECYCLING, amountPerPeriod: 2500 });
+const rcWant = buildView(rcInputs, { ...DEFAULT_RECYCLING, amountPerPeriod: 2500 }, TODAY);
 const probe = () => ev(`JSON.stringify({ figs: [...document.querySelectorAll('[data-rc-chart]')].map((f) => f.dataset.rcChart), interest: document.querySelector('[data-card=investment-interest]')?.textContent, net: document.querySelector('[data-card=net-position]')?.textContent, portfolio: document.querySelector('[data-card=portfolio]')?.textContent, last: document.querySelector('[data-rc-chart=balances] tbody tr:last-child [data-rc-cell=portfolio]')?.textContent })`).then(JSON.parse);
 const rc = await probe();
 if (JSON.stringify(rc.figs) !== '["balances","flows","net"]') fail(`tanuki strategy did not drive the recycling charts: ${JSON.stringify(rc)}`);

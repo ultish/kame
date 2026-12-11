@@ -1,7 +1,8 @@
 // usage: node ui-scenarios.mjs <chrome> <base-url> <model.mjs> <profile-dir>
 import { spawn } from 'node:child_process';
 const [chrome, base, modelPath, profile] = process.argv.slice(2);
-const { buildView, DEFAULT_INPUTS } = await import(modelPath);
+const { todayLocal, buildView, DEFAULT_INPUTS } = await import(modelPath);
+const TODAY = todayLocal();
 
 const port = 9300 + Math.floor(Math.random() * 500);
 const proc = spawn(chrome, ['--headless=new', '--disable-gpu', '--no-sandbox', `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, 'about:blank'], { stdio: 'ignore' });
@@ -36,7 +37,7 @@ await goto(`${base}/`);
 const chosen = { principal: 750000, ratePct: 4.5, termYears: 20, frequency: 'weekly', offsetStart: 60000, offsetContribution: 150 };
 for (const [k, v] of Object.entries(chosen)) await setField(k, v);
 const before = await snapshot();
-const want = buildView({ ...DEFAULT_INPUTS, ...chosen }).cards;
+const want = buildView({ ...DEFAULT_INPUTS, ...chosen }, null, TODAY).cards;
 if (before.cards[1] !== want.yearsSaved) fail(`cards before save ${before.cards} != ${want.yearsSaved}`);
 
 await setField('scenarioName', 'UI drive');
