@@ -7,7 +7,7 @@ import { SensitivityChart } from './SensitivityChart';
 import { RecyclingCharts } from './RecyclingCharts';
 import { SplitChart } from './SplitChart';
 import { paymentSplit, sensitivityGrid } from './charts';
-import { buildView, DEFAULT_INPUTS, DEFAULT_RECYCLING, type FormInputs, type RecyclingParams } from './model';
+import { buildView, DEFAULT_INPUTS, todayLocal, DEFAULT_RECYCLING, type FormInputs, type RecyclingParams } from './model';
 import { recyclingFromStrategy, type TanukiImport } from './tanukiImport';
 import { DEFAULT_WORKING_STATE, parseWorkingState, serializeWorkingState, type PickedStrategy, type WorkingState } from './workingState';
 import type { Frequency } from '../engine';
@@ -162,9 +162,9 @@ function RecycleField({ label, name, value, step, onChange }: { label: string; n
   );
 }
 
-function ComparePanel({ saved }: { saved: Scenario[] }) {
+function ComparePanel({ saved, startDate }: { saved: Scenario[]; startDate: string }) {
   const [picked, setPicked] = useState<number[]>([]);
-  const rows = useMemo(() => compareScenarios(saved.filter((s) => picked.includes(s.id))), [saved, picked]);
+  const rows = useMemo(() => compareScenarios(saved.filter((s) => picked.includes(s.id)), startDate), [saved, picked, startDate]);
   if (saved.length === 0) return null;
   return (
     <section className="compare-panel" aria-label="Compare scenarios">
@@ -187,7 +187,9 @@ function ComparePanel({ saved }: { saved: Scenario[] }) {
   );
 }
 
-export function App() {
+/** `today` is injectable so tests never read the real clock. */
+export function App({ today }: { today?: string } = {}) {
+  const [startDate] = useState(() => today ?? todayLocal());
   const [inputs, setInputs] = useState(initialInputs);
   const [saved, setSaved] = useState<Scenario[]>([]);
   const [recycleOn, setRecycleOn] = useState(false);
@@ -275,22 +277,22 @@ export function App() {
   const view = useMemo(() => {
     if (!valid) return null;
     try {
-      return buildView(inputs, recycleOn ? recycle : null);
+      return buildView(inputs, recycleOn ? recycle : null, startDate);
     } catch {
       return null;
     }
-  }, [inputs, valid, recycleOn, recycle]);
+  }, [inputs, valid, recycleOn, recycle, startDate]);
 
   const split = useMemo(() => (view ? paymentSplit(view.result) : null), [view]);
   const { principal, ratePct, termYears, frequency } = inputs;
   const grid = useMemo(() => {
     if (!view) return null;
     try {
-      return sensitivityGrid({ ...DEFAULT_INPUTS, principal, ratePct, termYears, frequency });
+      return sensitivityGrid({ ...DEFAULT_INPUTS, principal, ratePct, termYears, frequency }, startDate);
     } catch {
       return null;
     }
-  }, [view !== null, principal, ratePct, termYears, frequency]);
+  }, [view !== null, principal, ratePct, termYears, frequency, startDate]);
 
   return (
     <>
@@ -333,7 +335,7 @@ export function App() {
       </fieldset>
       <button type="button" className="reset" data-working-state="reset" onClick={() => void resetToDefaults()}>Reset to defaults</button>
       <Scenarios inputs={inputs} onLoad={setInputs} saved={saved} setSaved={setSaved} />
-      <ComparePanel saved={saved} />
+      <ComparePanel saved={saved} startDate={startDate} />
       {view ? (
         <>
           <dl className="cards" aria-label="Headline results">

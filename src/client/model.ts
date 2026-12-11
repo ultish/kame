@@ -28,7 +28,11 @@ export const DEFAULT_INPUTS: FormInputs = {
   offsetContribution: 0,
 };
 
-export const START_DATE = '2026-01-01';
+/** The user's local calendar date as YYYY-MM-DD. Never derived from UTC, so late-evening local times keep their day. */
+export function todayLocal(now: Date = new Date()): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+}
 
 export interface Point {
   /** UTC midnight of the date, in ms. */
@@ -64,7 +68,7 @@ export interface View {
 const DAYS_PER_YEAR = 365.25;
 const toMs = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
 
-export function buildView(inputs: FormInputs, recycling: RecyclingParams | null = null): View {
+export function buildView(inputs: FormInputs, recycling: RecyclingParams | null, startDate: string): View {
   const result = simulateLoan({
     principal: inputs.principal,
     annualRate: inputs.ratePct / 100,
@@ -72,7 +76,7 @@ export function buildView(inputs: FormInputs, recycling: RecyclingParams | null 
     frequency: inputs.frequency,
     offsetStart: inputs.offsetStart,
     offsetContribution: inputs.offsetContribution,
-    startDate: START_DATE,
+    startDate,
     recycling: recycling ? {
       amountPerPeriod: recycling.amountPerPeriod,
       investmentReturn: recycling.investmentReturn / 100,
@@ -83,7 +87,7 @@ export function buildView(inputs: FormInputs, recycling: RecyclingParams | null 
   const base = result.withoutOffset.schedule;
   const off = result.withOffset.schedule;
   const points: Point[] = [
-    { t: toMs(START_DATE), date: START_DATE, withOffset: inputs.principal, withoutOffset: inputs.principal },
+    { t: toMs(startDate), date: startDate, withOffset: inputs.principal, withoutOffset: inputs.principal },
     ...base.map((row, i) => ({
       t: toMs(row.date),
       date: row.date,
@@ -97,7 +101,7 @@ export function buildView(inputs: FormInputs, recycling: RecyclingParams | null 
       ? { portfolioValue: formatMoney(rs.portfolioValue), investmentLoan: formatMoney(rs.investmentLoan), taxRefunds: formatMoney(rs.taxRefunds),
           investmentInterest: formatMoney(rs.investmentInterest), netPosition: formatMoney(rs.portfolioValue - rs.investmentLoan + rs.taxRefunds) }
       : null,
-    recyclingSeries: rs ? recyclingSeries(result.withOffset, inputs.principal, START_DATE) : null,
+    recyclingSeries: rs ? recyclingSeries(result.withOffset, inputs.principal, startDate) : null,
     result,
     points,
     cards: {

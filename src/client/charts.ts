@@ -1,5 +1,5 @@
 import { simulateLoan, type PeriodRow, type SimulationResult } from '../engine';
-import { START_DATE, type FormInputs } from './model';
+import { type FormInputs } from './model';
 
 export interface YearSplit {
   year: number;
@@ -53,7 +53,7 @@ const monthIndex = (iso: string) => Number(iso.slice(0, 4)) * 12 + Number(iso.sl
  * Payoff date across a grid of starting offset balance (shares of the loan amount) and
  * contribution per repayment. Offset inputs on `inputs` are ignored: the grid replaces them.
  */
-export function sensitivityGrid(inputs: FormInputs): SensitivityGrid {
+export function sensitivityGrid(inputs: FormInputs, startDate: string): SensitivityGrid {
   const balances = SENSITIVITY_BALANCE_SHARES.map((s) => Math.round(inputs.principal * s));
   const contributions = SENSITIVITY_CONTRIBUTIONS;
   const run = (offsetStart: number, offsetContribution: number) =>
@@ -64,7 +64,7 @@ export function sensitivityGrid(inputs: FormInputs): SensitivityGrid {
       frequency: inputs.frequency,
       offsetStart,
       offsetContribution,
-      startDate: START_DATE,
+      startDate,
     }).withOffset.summary.payoffDate;
   const base = monthIndex(run(0, 0));
   const cells: SensitivityCell[] = [];

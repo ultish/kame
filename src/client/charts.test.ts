@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { buildView, DEFAULT_INPUTS } from './model';
 import { paymentSplit, sensitivityGrid, SENSITIVITY_CONTRIBUTIONS } from './charts';
 
+const D = '2026-01-01';
+
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 describe('paymentSplit', () => {
-  const v = buildView(DEFAULT_INPUTS);
+  const v = buildView(DEFAULT_INPUTS, null, D);
   const split = paymentSplit(v.result);
 
   it('stacked interest sums to the engine total interest for each run', () => {
@@ -25,7 +27,7 @@ describe('paymentSplit', () => {
 });
 
 describe('sensitivityGrid', () => {
-  const grid = sensitivityGrid(DEFAULT_INPUTS);
+  const grid = sensitivityGrid(DEFAULT_INPUTS, D);
 
   it('covers every balance and contribution pair', () => {
     expect(grid.contributions).toEqual(SENSITIVITY_CONTRIBUTIONS);
@@ -34,7 +36,7 @@ describe('sensitivityGrid', () => {
 
   it('cell payoff matches a direct engine run for the same inputs', () => {
     const cell = grid.cells.find((c) => c.balance === grid.balances[3] && c.contribution === SENSITIVITY_CONTRIBUTIONS[2])!;
-    const direct = buildView({ ...DEFAULT_INPUTS, offsetStart: cell.balance, offsetContribution: cell.contribution });
+    const direct = buildView({ ...DEFAULT_INPUTS, offsetStart: cell.balance, offsetContribution: cell.contribution }, null, D);
     expect(cell.payoffDate).toBe(direct.result.summary.payoffDateWithOffset);
   });
 
@@ -53,14 +55,14 @@ describe('sensitivityGrid', () => {
   });
 
   it('the zero-offset cell equals the no-offset payoff', () => {
-    const v = buildView(DEFAULT_INPUTS);
+    const v = buildView(DEFAULT_INPUTS, null, D);
     const zero = grid.cells.find((c) => c.balance === 0 && c.contribution === 0)!;
     expect(zero.payoffDate).toBe(v.result.summary.payoffDateWithoutOffset);
     expect(zero.monthsSaved).toBe(0);
   });
 
   it('responds to loan inputs', () => {
-    const other = sensitivityGrid({ ...DEFAULT_INPUTS, termYears: 20 });
+    const other = sensitivityGrid({ ...DEFAULT_INPUTS, termYears: 20 }, D);
     expect(other.cells[0]!.payoffDate).not.toBe(grid.cells[0]!.payoffDate);
   });
 });
