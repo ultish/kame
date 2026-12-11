@@ -5,6 +5,7 @@ import { Compare } from './Compare';
 import { compareScenarios, type SavedScenario } from './compareModel';
 import { SensitivityChart } from './SensitivityChart';
 import { RecyclingCharts } from './RecyclingCharts';
+import { NumberField } from './numberField';
 import { SplitChart } from './SplitChart';
 import { paymentSplit, sensitivityGrid } from './charts';
 import { buildView, DEFAULT_INPUTS, DEFAULT_RECYCLING, type FormInputs, type RecyclingParams } from './model';
@@ -148,7 +149,7 @@ function Field({ label, name, value, step, onChange }: { label: string; name: (t
   return (
     <label>
       <span>{label}</span>
-      <input type="number" name={name} inputMode="decimal" min={0} step={step} value={value} onChange={(e) => onChange(e.target.valueAsNumber)} />
+      <NumberField name={name} value={value} step={step} onChange={onChange} />
     </label>
   );
 }
@@ -157,7 +158,7 @@ function RecycleField({ label, name, value, step, onChange }: { label: string; n
   return (
     <label>
       <span>{label}</span>
-      <input type="number" name={name} data-recycling={name} inputMode="decimal" min={0} step={step} value={value} onChange={(e) => onChange(e.target.valueAsNumber)} />
+      <NumberField name={name} value={value} step={step} onChange={onChange} recycling />
     </label>
   );
 }
