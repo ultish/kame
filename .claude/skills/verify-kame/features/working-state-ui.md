@@ -21,5 +21,6 @@ Needs Chrome (`CHROME` overrides). It builds, starts a stub tanuki and kame on f
 3. Import from tanuki: within 200ms the stored state has principal 600000 and term 25. Picking the strategy: within 200ms the stored `strategy.id` is `abc`.
 4. Tick the recycling toggle, wait, reload: principal 600000, term 25, offset 50000, toggle ticked, amount 2500, picked strategy label `Recycle 60k` shown.
 5. Click Reset to defaults: the stored state is gone (404), fields are back to 500000 / 30 years, toggle unticked; after a reload the defaults remain and nothing is re-saved.
+6. Every numeric field: focus it, clear it. It stays empty (no snap to 0), the cards and charts stay up with no error, and any stored state has no empty or NaN value. Type a new number without entering 0 first and blur: it holds. Clearing then blurring returns to the last valid number. An empty or invalid entry means the last valid value.
 
 Server round-trip (PUT then GET, 404 when empty, DELETE, scenarios untouched) is covered by `src/server/app.test.ts` under `npm test`.
