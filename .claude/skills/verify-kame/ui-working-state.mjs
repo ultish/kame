@@ -27,6 +27,7 @@ const until = async (expression, what) => {
   for (let i = 0; i < 50; i++) { if (await ev(expression)) return; await sleep(100); }
   fail(`timed out waiting for ${what}`);
 };
+await cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
 const stored = async () => { const r = await fetch(`${base}/api/working-state`, { headers: { connection: 'close' } }); return r.status === 200 ? r.json() : r.status; };
 const field = (name) => `document.querySelector('form [name=${name}]').value`;
 const typeInto = (name, v) => ev(`(()=>{const i=document.querySelector('form [name=${name}]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'${v}');i.dispatchEvent(new Event('input',{bubbles:true}))})()`);
