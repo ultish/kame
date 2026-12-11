@@ -14,7 +14,7 @@ const money = (v: number) => `$${Math.round(v).toLocaleString('en-US')}`;
 
 describe('Compare', () => {
   it('draws one balance line and legend entry per selected scenario', () => {
-    const html = renderToStaticMarkup(<Compare rows={compareScenarios(scenarios.slice(0, 2))} />);
+    const html = renderToStaticMarkup(<Compare rows={compareScenarios(scenarios.slice(0, 2), '2026-01-01')} />);
     expect(count(html, 'data-compare-line=')).toBe(2);
     expect(count(html, 'data-compare-legend=')).toBe(2);
     expect(html).toContain('data-compare-legend="Base"');
@@ -22,7 +22,7 @@ describe('Compare', () => {
   });
 
   it('lists payoff date, interest and savings for each scenario in the table', () => {
-    const rows = compareScenarios(scenarios);
+    const rows = compareScenarios(scenarios, '2026-01-01');
     const html = renderToStaticMarkup(<Compare rows={rows} />);
     expect(count(html, 'data-compare-row=')).toBe(3);
     for (const r of rows) {
@@ -34,7 +34,7 @@ describe('Compare', () => {
   });
 
   it('asks for two scenarios when fewer are selected', () => {
-    const html = renderToStaticMarkup(<Compare rows={compareScenarios(scenarios.slice(0, 1))} />);
+    const html = renderToStaticMarkup(<Compare rows={compareScenarios(scenarios.slice(0, 1), '2026-01-01')} />);
     expect(html).not.toContain('data-compare-line=');
     expect(html).toContain('Select two or more');
   });

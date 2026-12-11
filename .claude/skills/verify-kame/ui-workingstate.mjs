@@ -3,7 +3,8 @@ import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 const [chrome, base, modelPath, profile, dbPath, root] = process.argv.slice(2);
 const Database = createRequire(`${root}/package.json`)('better-sqlite3');
-const { buildView, DEFAULT_INPUTS, DEFAULT_RECYCLING } = await import(modelPath);
+const { todayLocal, buildView, DEFAULT_INPUTS, DEFAULT_RECYCLING } = await import(modelPath);
+const TODAY = todayLocal();
 
 const port = 9300 + Math.floor(Math.random() * 500);
 const proc = spawn(chrome, ['--headless=new', '--disable-gpu', '--no-sandbox', `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, 'about:blank'], { stdio: 'ignore' });
@@ -50,7 +51,7 @@ const edited = await snap();
 await sleep(1000);
 await goto();
 same(await snap(), edited, 'edits after reload');
-const want = buildView({ ...DEFAULT_INPUTS, ...chosen }, { amountPerPeriod: 300, investmentReturn: 8, taxRate: 45 });
+const want = buildView({ ...DEFAULT_INPUTS, ...chosen }, { amountPerPeriod: 300, investmentReturn: 8, taxRate: 45 }, TODAY);
 if ((await snap()).cards[1] !== want.cards.yearsSaved) fail('restored cards differ from engine');
 if ((await snap()).mode !== 'recycling') fail('recycling mode not restored');
 

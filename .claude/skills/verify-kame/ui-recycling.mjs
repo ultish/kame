@@ -1,7 +1,8 @@
 // usage: node ui-recycling.mjs <chrome> <base-url> <model.mjs> <profile-dir>
 import { spawn } from 'node:child_process';
 const [chrome, base, modelPath, profile] = process.argv.slice(2);
-const { buildView, DEFAULT_INPUTS, DEFAULT_RECYCLING } = await import(modelPath);
+const { todayLocal, buildView, DEFAULT_INPUTS, DEFAULT_RECYCLING } = await import(modelPath);
+const TODAY = todayLocal();
 
 const port = 9800 + Math.floor(Math.random() * 150);
 const proc = spawn(chrome, ['--headless=new', '--disable-gpu', '--no-sandbox', `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, 'about:blank'], { stdio: 'ignore' });
@@ -33,7 +34,7 @@ const snap = () => ev(`JSON.stringify({ mode: document.querySelector('figure.cha
 await cdp('Page.navigate', { url: `${base}/` });
 await until(`!!document.querySelector('[data-recycling=toggle]')`, 'toggle');
 const off = await snap();
-const plain = buildView(DEFAULT_INPUTS);
+const plain = buildView(DEFAULT_INPUTS, null, TODAY);
 if (off.mode !== 'plain' || off.payoff !== plain.cards.payoffDate || off.portfolio !== null) fail(`off state wrong: ${JSON.stringify(off)}`);
 
 const rcProbe = `JSON.stringify({ figs: [...document.querySelectorAll('[data-rc-chart]')].map((f) => f.dataset.rcChart), series: document.querySelectorAll('[data-rc-series]').length, interest: document.querySelector('[data-card=investment-interest]')?.textContent ?? null, net: document.querySelector('[data-card=net-position]')?.textContent ?? null })`;
@@ -42,7 +43,7 @@ if (offRc.figs.length || offRc.interest !== null || offRc.net !== null) fail(`re
 await ev(`document.querySelector('[data-recycling=toggle]').click()`);
 await until(`document.querySelector('figure.chart').dataset.chartMode === 'recycling'`, 'recycling mode');
 const on = await snap();
-const want = buildView(DEFAULT_INPUTS, DEFAULT_RECYCLING);
+const want = buildView(DEFAULT_INPUTS, DEFAULT_RECYCLING, TODAY);
 const rc = () => ev(rcProbe).then(JSON.parse);
 const onRc = await rc();
 if (JSON.stringify(onRc.figs) !== '["balances","flows","net"]' || onRc.series !== 7) fail(`charts wrong: ${JSON.stringify(onRc)}`);
