@@ -34,7 +34,7 @@ One scripted drive covers every acceptance step and exits non-zero on any differ
 bash .claude/skills/verify-kame/drive.sh
 ```
 
-It picks a free port and a temp dir, runs test, palette validation, build, start, curl and headless Chrome checks (needs Chrome, `CHROME` overrides the path), the scenarios, compare and recycling UI scripts and a docker image build, then stops what it started. The Tanuki adapter has its own drive, `drive-tanuki.sh` (run `npm run build` first). Proof files go to `$YAGURA_EVIDENCE` when set, otherwise the temp dir. The working-state autosave has `drive-working-state.sh`. Feature pages: `features/kame.md`.
+It picks a free port and a temp dir, runs test, palette validation, build, start, curl and headless Chrome checks (needs Chrome, `CHROME` overrides the path), the scenarios, compare and recycling UI scripts and a docker image build, then stops what it started. The Tanuki adapter has its own drive, `drive-tanuki.sh` (run `npm run build` first). Proof files go to `$YAGURA_EVIDENCE` when set, otherwise the temp dir. The working-state autosave has `drive-working-state.sh`. The ecosystem bar, tanuki UI and working-state UI have `drive-ecosystem.sh`, `drive-tanuki-ui.sh` and `drive-working-state-ui.sh`. `drive.sh` stops at the palette step (exit 2, `validator not found`) unless the dataviz `validate_palette.js` is found: set `DATAVIZ_VALIDATOR=/path/to/validate_palette.js`. Feature pages: `features/kame.md`, `features/working-state-ui.md`.
 
 ## Browser
 
@@ -50,4 +50,4 @@ Response bodies saved in `$YAGURA_EVIDENCE`: `health.json`, `index.html`, `favic
 
 ## Palette validation
 
-`bash .claude/skills/verify-kame/validate-palettes.sh` runs the dataviz validator over the series, split, compare and sensitivity palettes in light and dark. It exits non-zero on any FAIL or WARN and prints `ALL KAME PALETTES CLEAN` when clean (last clean run: all 8 palettes, no warnings). `drive.sh` runs it too. `src/client/palette.test.ts` pins the same contrast floors from `styles.css`.
+`bash .claude/skills/verify-kame/validate-palettes.sh` runs the dataviz validator over the series, split, compare and sensitivity palettes in light and dark. It exits non-zero on any FAIL or WARN and prints `ALL KAME PALETTES CLEAN` when clean (10 validator runs: 5 palettes in light and dark). The validator is not part of this repo: it ships with the dataviz skill's `scripts/validate_palette.js`, and the script's search paths find nothing when that skill has no `scripts/` folder, so set `DATAVIZ_VALIDATOR` or the script exits 2. `drive.sh` runs it too. `src/client/palette.test.ts` pins the same contrast floors from `styles.css`.
