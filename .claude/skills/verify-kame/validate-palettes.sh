@@ -2,7 +2,7 @@
 # Runs the dataviz validator over every kame chart palette. Exits non-zero on any FAIL or WARN.
 set -uo pipefail
 V=${DATAVIZ_VALIDATOR:-$(ls /private/tmp/claude-*/bundled-skills/*/*/dataviz/scripts/validate_palette.js ~/.claude/skills/dataviz/scripts/validate_palette.js 2>/dev/null | head -1)}
-[ -f "$V" ] || { echo "validator not found; set DATAVIZ_VALIDATOR"; exit 2; }
+[ -f "$V" ] || { echo "validator not found: set DATAVIZ_VALIDATOR to the dataviz skill's scripts/validate_palette.js"; exit 2; }
 rc=0
 run() { echo "== $1"; out=$(node "$V" "${@:2}"); echo "$out"; echo "$out" | grep -qE '\[(FAIL|WARN)\]' && { echo "NOT CLEAN: $1"; rc=1; }; }
 run "series with/without offset (light)" "#257de0,#d9540f" --mode light

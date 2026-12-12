@@ -5,7 +5,7 @@ cd "$(dirname "$0")/../../.."
 here=.claude/skills/verify-kame
 root=$PWD
 tmp=$(mktemp -d); pids=""
-trap 'kill $pids 2>/dev/null || true; rm -rf "$tmp"' EXIT
+trap 'kill $pids 2>/dev/null || true; sleep 1; rm -rf "$tmp" || true' EXIT
 free() { node -e 'const s=require("net").createServer().listen(0,()=>{console.log(s.address().port);s.close()})'; }
 npm run build >/dev/null
 CHROME=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}

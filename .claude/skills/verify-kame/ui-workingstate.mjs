@@ -22,6 +22,7 @@ let n = 0; const waiting = new Map(); const errors = [];
 ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.method === 'Runtime.exceptionThrown') errors.push(JSON.stringify(m.params.exceptionDetails)); waiting.get(m.id)?.(m); };
 const cdp = (method, params = {}) => new Promise((r) => { const id = ++n; waiting.set(id, r); ws.send(JSON.stringify({ id, method, params })); });
 await cdp('Runtime.enable');
+await cdp('Emulation.setFocusEmulationEnabled', { enabled: true });
 const ev = async (expression) => {
   const r = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
   if (r.result.exceptionDetails) fail(JSON.stringify(r.result.exceptionDetails));
@@ -32,11 +33,11 @@ const until = async (expression, what) => {
   fail(`timed out waiting for ${what}`);
 };
 const goto = async () => { await cdp('Page.navigate', { url: `${base}/` }); await sleep(300); await until(`!!document.querySelector('[data-card="years-saved"]') && !document.querySelector('main[data-restoring]')`, 'page restored'); };
-const setField = (name, value) => ev(`(() => { const el = document.querySelector('[name="${name}"]'); const proto = el.tagName === 'SELECT' ? HTMLSelectElement : HTMLInputElement; Object.getOwnPropertyDescriptor(proto.prototype, 'value').set.call(el, ${JSON.stringify(String(value))}); el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); })()`);
+const setField = (name, value) => ev(`(() => { const el = document.querySelector('[name="${name}"]'); el.focus(); const proto = el.tagName === 'SELECT' ? HTMLSelectElement : HTMLInputElement; Object.getOwnPropertyDescriptor(proto.prototype, 'value').set.call(el, ${JSON.stringify(String(value))}); el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); })()`);
 const snap = () => ev(`JSON.stringify({ fields: Object.fromEntries([...document.querySelectorAll('form[aria-label="Loan and offset inputs"] [name]')].map((e) => [e.name, e.value])), recycleOn: document.querySelector('[data-recycling="toggle"]').checked, recycle: Object.fromEntries([...document.querySelectorAll('input[data-recycling]:not([data-recycling="toggle"])')].map((e) => [e.name, e.value])), mode: document.querySelector('figure.chart').dataset.chartMode, cards: ['payoff-date','years-saved','interest-saved'].map((k) => document.querySelector('[data-card="'+k+'"]').textContent), picked: document.querySelector('[data-tanuki-picked]')?.textContent ?? null, series: document.querySelectorAll('[data-series]').length })`).then(JSON.parse);
 const api = (m) => fetch(`${base}/api/working-state`, { method: m });
 const same = (a, b, what) => { if (JSON.stringify(a) !== JSON.stringify(b)) fail(`${what}: ${JSON.stringify(a)} != ${JSON.stringify(b)}`); };
-const click = (sel) => ev(`document.querySelector('${sel}').click()`);
+const click = (sel) => ev(`(() => { document.activeElement?.blur(); document.querySelector('${sel}').click(); })()`);
 
 await goto();
 const defaults = await snap();
