@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process';
 const [chrome, base, modelPath, profile, comparePath] = process.argv.slice(2);
 const { compareScenarios } = await import(comparePath);
-const { DEFAULT_INPUTS } = await import(modelPath);
+const { DEFAULT_INPUTS, todayLocal } = await import(modelPath);
 
 const port = 9800 + Math.floor(Math.random() * 150);
 const proc = spawn(chrome, ['--headless=new', '--disable-gpu', '--no-sandbox', `--user-data-dir=${profile}`, `--remote-debugging-port=${port}`, 'about:blank'], { stdio: 'ignore' });
@@ -58,7 +58,7 @@ if (await count('[data-compare-row]') !== 3) fail('table rows != 3');
 
 const dom = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('[data-compare-row]')].map((tr) => ({ name: tr.dataset.compareRow, payoff: tr.querySelector('[data-cell=payoff]').textContent, interest: tr.querySelector('[data-cell=interest]').textContent, saved: tr.querySelector('[data-cell=saved]').textContent })))`));
 const money = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
-const want = compareScenarios(saved).map((r) => ({ name: r.name, payoff: r.payoffDate, interest: money(r.totalInterest), saved: money(r.interestSaved) }));
+const want = compareScenarios(saved, todayLocal()).map((r) => ({ name: r.name, payoff: r.payoffDate, interest: money(r.totalInterest), saved: money(r.interestSaved) }));
 if (JSON.stringify(dom) !== JSON.stringify(want)) fail(`table ${JSON.stringify(dom)} != engine ${JSON.stringify(want)}`);
 
 await pick('Cmp short');

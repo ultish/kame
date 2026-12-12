@@ -1,5 +1,5 @@
 import { simulateLoan } from '../engine';
-import { START_DATE, type FormInputs } from './model';
+import { type FormInputs } from './model';
 
 export interface SavedScenario {
   id: number;
@@ -24,7 +24,7 @@ export interface CompareRow {
 
 const toMs = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
 
-export function compareScenarios(scenarios: SavedScenario[]): CompareRow[] {
+export function compareScenarios(scenarios: SavedScenario[], startDate: string): CompareRow[] {
   const rows: CompareRow[] = [];
   for (const { id, name, inputs } of scenarios) {
     try {
@@ -35,7 +35,7 @@ export function compareScenarios(scenarios: SavedScenario[]): CompareRow[] {
         frequency: inputs.frequency,
         offsetStart: inputs.offsetStart,
         offsetContribution: inputs.offsetContribution,
-        startDate: START_DATE,
+        startDate,
       });
       rows.push({
         id,
@@ -44,7 +44,7 @@ export function compareScenarios(scenarios: SavedScenario[]): CompareRow[] {
         totalInterest: r.summary.totalInterestWithOffset,
         interestSaved: r.summary.interestSaved,
         points: [
-          { t: toMs(START_DATE), date: START_DATE, balance: inputs.principal },
+          { t: toMs(startDate), date: startDate, balance: inputs.principal },
           ...r.withOffset.schedule.map((p) => ({ t: toMs(p.date), date: p.date, balance: p.balance })),
         ],
       });

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { simulateLoan } from '../engine';
-import { buildView, DEFAULT_INPUTS, DEFAULT_RECYCLING, formatMoney, START_DATE } from './model';
+import { buildView, DEFAULT_INPUTS, DEFAULT_RECYCLING, formatMoney } from './model';
 import { recyclingSeries } from './recyclingModel';
+
+const START_DATE = '2026-01-01';
 
 const engine = () =>
   simulateLoan({
@@ -17,11 +19,11 @@ const engine = () =>
 
 describe('recycling series', () => {
   it('is null when recycling is off', () => {
-    expect(buildView(DEFAULT_INPUTS).recyclingSeries).toBeNull();
+    expect(buildView(DEFAULT_INPUTS, null, START_DATE).recyclingSeries).toBeNull();
   });
 
   it('opens at the principal with an empty portfolio and investment loan', () => {
-    const s = buildView(DEFAULT_INPUTS, DEFAULT_RECYCLING).recyclingSeries!;
+    const s = buildView(DEFAULT_INPUTS, DEFAULT_RECYCLING, START_DATE).recyclingSeries!;
     expect(s.balances[0]).toMatchObject({ date: START_DATE, homeLoan: 500_000, investmentLoan: 0, portfolio: 0 });
   });
 
@@ -46,7 +48,7 @@ describe('recycling series', () => {
   });
 
   it('cards equal the engine summary', () => {
-    const v = buildView(DEFAULT_INPUTS, DEFAULT_RECYCLING);
+    const v = buildView(DEFAULT_INPUTS, DEFAULT_RECYCLING, START_DATE);
     const sum = engine().withOffset.summary.recycling!;
     expect(v.recycling!.investmentInterest).toBe(formatMoney(sum.investmentInterest));
     expect(v.recycling!.netPosition).toBe(formatMoney(sum.portfolioValue - sum.investmentLoan + sum.taxRefunds));

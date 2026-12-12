@@ -3,11 +3,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { App } from './App';
 import { buildView, DEFAULT_INPUTS, formatMoney } from './model';
 
+const D = '2026-01-01';
+
 const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
 
 describe('payment split chart', () => {
-  const html = renderToStaticMarkup(<App />);
-  const v = buildView(DEFAULT_INPUTS);
+  const html = renderToStaticMarkup(<App today={D} />);
+  const v = buildView(DEFAULT_INPUTS, null, D);
 
   it('renders interest and principal stacks for both runs', () => {
     for (const run of ['with-offset', 'without-offset']) {
@@ -25,7 +27,7 @@ describe('payment split chart', () => {
 });
 
 describe('sensitivity chart', () => {
-  const html = renderToStaticMarkup(<App />);
+  const html = renderToStaticMarkup(<App today={D} />);
 
   it('renders one labelled cell per balance and contribution pair', () => {
     expect(html.match(/data-sens-cell/g)!.length).toBeGreaterThanOrEqual(30);

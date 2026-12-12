@@ -4,10 +4,12 @@ import { App } from './App';
 import { RecyclingCharts } from './RecyclingCharts';
 import { buildView, DEFAULT_INPUTS, DEFAULT_RECYCLING } from './model';
 
+const D = '2026-01-01';
+
 const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
 
 describe('recycling off', () => {
-  const html = renderToStaticMarkup(<App />);
+  const html = renderToStaticMarkup(<App today={D} />);
   it('has none of the recycling charts or cards', () => {
     expect(html).not.toContain('data-recycling-charts');
     expect(html).not.toContain('data-rc-chart');
@@ -21,7 +23,7 @@ describe('recycling off', () => {
 });
 
 describe('recycling on', () => {
-  const v = buildView(DEFAULT_INPUTS, DEFAULT_RECYCLING);
+  const v = buildView(DEFAULT_INPUTS, DEFAULT_RECYCLING, D);
   const html = renderToStaticMarkup(<RecyclingCharts series={v.recyclingSeries!} />);
 
   it('renders the three charts with their series', () => {
